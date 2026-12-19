@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pala Alert · Frost record</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="record-page">
+  <header class="top no-print">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">❄</span>
+      <div><h1>Pala Alert · Frost record</h1><p class="tag">पाला रिकॉर्ड · ਕੋਰਾ ਰਿਕਾਰਡ</p></div>
+    </div>
+    <div class="top-right">
+      <button id="print" class="btn">🖨 Print / Save as PDF</button>
+      <a class="vol-link" href="index.html">← Public site</a>
+    </div>
+  </header>
+  <main class="record">
+    <p id="status" class="hint">Loading…</p>
+    <div id="record" hidden>
+      <p class="notice" id="notice"></p>
+      <h2 id="title"></h2>
+      <table class="grid kv" id="summary"></table>
+      <h3>Why this risk level</h3>
+      <ul id="reasons"></ul>
+      <h3 id="alert-h" hidden>Alert timeline</h3>
+      <table class="grid kv" id="timeline" hidden></table>
+      <h3>Rules used</h3>
+      <table class="grid kv" id="rules"></table>
+      <h3>Hourly data, night 18:00 → 08:00 IST</h3>
+      <table class="grid" id="hours">
+        <thead><tr><th>Time (IST)</th><th>Air 2 m (°C)</th><th>Dew point (°C)</th><th>Wind (km/h)</th><th>Cloud (%)</th><th>Frost-prone</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="hint" id="footer"></p>
+    </div>
+  </main>
+  <script src="config.js"></script>
+  <script src="record.js"></script>
+</body>
+</html>

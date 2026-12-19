@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pala Alert · Volunteer dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">❄</span>
+      <div>
+        <h1>Pala Alert · Volunteers</h1>
+        <p class="tag">Register farmers, run checks, follow every alert</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span id="who" class="tag"></span>
+      <button id="signout" class="btn" hidden>Sign out</button>
+      <a class="vol-link" href="index.html">← Public site</a>
+    </div>
+  </header>
+
+  <main id="signin-view" class="signin" hidden>
+    <h2>Volunteer sign-in</h2>
+    <p class="hint">Volunteers sign in with Amazon Cognito. Accounts are created by the project admin.</p>
+    <button id="signin" class="btn primary">Sign in</button>
+    <p id="signin-error" class="status"></p>
+  </main>
+
+  <main id="app-view" hidden>
+    <section class="panel">
+      <h2>Run a check now</h2>
+      <div class="row">
+        <button id="run-tonight" class="btn primary">Check tonight for all farmers</button>
+        <select id="replay-night" aria-label="Real risky night"></select>
+        <button id="run-replay" class="btn">Replay this real night</button>
+      </div>
+      <p id="run-status" class="hint">The check also runs by itself every evening at 5 PM IST (EventBridge Scheduler).</p>
+    </section>
+
+    <section class="panel">
+      <h2>Alerts</h2>
+      <div class="row">
+        <label>Night <input type="date" id="alerts-night"></label>
+        <button id="alerts-refresh" class="btn">Refresh</button>
+        <span class="hint">Refreshes every 15 seconds.</span>
+      </div>
+      <div class="counts" id="alert-counts"></div>
+      <table class="grid">
+        <thead><tr><th>Time</th><th>Farmer</th><th>Village</th><th>Risk</th><th>Status</th><th>Lowest</th><th>Irrigate by</th><th>Lead time</th><th></th></tr></thead>
+        <tbody id="alerts-body"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>Farmers</h2>
+      <form id="farmer-form" class="row" autocomplete="off">
+        <input id="f-name" placeholder="Farmer name" maxlength="60" required>
+        <select id="f-lang" aria-label="Alert language">
+          <option value="pa">ਪੰਜਾਬੀ Punjabi</option>
+          <option value="hi">हिंदी Hindi</option>
+          <option value="en">English</option>
+        </select>
+        <input id="f-village" placeholder="Search village (Amazon Location)" maxlength="100">
+        <button type="button" id="f-search" class="btn">Find</button>
+        <input id="f-email" type="email" placeholder="Email for alerts (optional)" maxlength="254">
+        <button type="submit" id="f-add" class="btn primary" disabled>Add farmer</button>
+      </form>
+      <div id="f-results" class="vc-results"></div>
+      <p id="f-chosen" class="hint"></p>
+      <table class="grid">
+        <thead><tr><th>Name</th><th>Village</th><th>Language</th><th>Email alerts</th><th>Farm sensor (AWS IoT)</th><th>Added</th><th></th></tr></thead>
+        <tbody id="farmers-body"></tbody>
+      </table>
+      <p class="hint">Sensor readings arrive on MQTT topic <code>pala/farms/&lt;farmer id&gt;/telemetry</code>. With auto-irrigation on, a HIGH alert asks the farm's pump to switch on (device shadow) until 08:00. Try it with <code>python scripts/sim_farm_sensor.py &lt;farmer id&gt; --frost</code>.</p>
+    </section>
+
+    <section class="panel">
+      <h2>State frost bulletins</h2>
+      <p class="hint">Every evening at 5 PM, each state or UT at HIGH or MODERATE risk gets one email bulletin. Subscribe yourself or a colleague; AWS sends a confirmation link first.</p>
+      <form id="b-form" class="row">
+        <select id="b-state" aria-label="State"></select>
+        <input id="b-email" type="email" placeholder="Email" maxlength="254" required>
+        <button type="submit" class="btn primary">Subscribe</button>
+      </form>
+      <p id="b-status" class="hint"></p>
+      <table class="grid">
+        <thead><tr><th>Email</th><th>State / UT</th><th>Status</th></tr></thead>
+        <tbody id="b-body"></tbody>
+      </table>
+      <p class="hint"><a href="india.html">See tonight's risk for every state →</a></p>
+    </section>
+  </main>
+
+  <footer>Sign-in: Amazon Cognito · Village search: Amazon Location Service · Alerts: Step Functions, SNS, DynamoDB</footer>
+  <script src="config.js"></script>
+  <script src="volunteer.js"></script>
+</body>
+</html>

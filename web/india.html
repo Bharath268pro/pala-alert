@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pala Alert · Frost across India · पूरे भारत में पाला</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">❄</span>
+      <div><h1>Frost across India</h1><p class="tag">पूरे भारत में पाला · every state and UT · tonight and the last four winters</p></div>
+    </div>
+    <div class="top-right">
+      <a class="vol-link" href="index.html">← Check my village</a>
+      <a class="vol-link" href="volunteer.html">Volunteer sign-in →</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="row spread">
+        <h2>Tonight across India <span class="mode-badge" id="t-badge">…</span></h2>
+        <label class="hint">Or replay a night <input type="date" id="t-date" min="2022-01-01"></label>
+      </div>
+      <p class="hint" id="t-source"></p>
+      <div class="counts" id="t-counts"></div>
+      <div class="layout">
+        <div id="map" aria-label="Map of state points coloured by tonight's frost risk"></div>
+        <div>
+          <table class="grid" id="t-table">
+            <thead><tr><th>State / UT</th><th>Risk</th><th>Coldest point tonight</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="row spread">
+        <h2>Frost-risk nights by state</h2>
+        <label>Winter <select id="h-winter"></select></label>
+      </div>
+      <p class="hint" id="h-source"></p>
+      <div class="chart-box tall"><canvas id="c-states" aria-label="Frost-risk nights per state"></canvas></div>
+    </section>
+
+    <section class="panel two-col">
+      <div>
+        <div class="row spread">
+          <h2>One state over four winters</h2>
+          <select id="h-state" aria-label="State"></select>
+        </div>
+        <div class="chart-box"><canvas id="c-trend" aria-label="Frost-risk nights per winter for one state"></canvas></div>
+      </div>
+      <div>
+        <h2>When frost happens (all states)</h2>
+        <div class="chart-box"><canvas id="c-months" aria-label="Frost-risk state-nights by month"></canvas></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Coldest nights per state (selected winter)</h2>
+      <table class="grid" id="h-coldest">
+        <thead><tr><th>State / UT</th><th>Coldest night</th><th>Place</th><th>Lowest 2 m air</th><th>HIGH nights</th><th>MODERATE nights</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="limits">
+      <h2>About this data</h2>
+      <ul>
+        <li>Each state is represented by 1–3 points (farming districts and hill stations). Points are not full district coverage.</li>
+        <li>History comes from the Open-Meteo archive (ERA5 reanalysis, roughly 9–25 km grid). It runs warmer than station readings on clear nights and smooths hill stations, so frost is likely under-counted, especially in the plains.</li>
+        <li>Each night is assessed with the same Pala Alert rules as the alerts. A night counts for a state if any of its points is HIGH or MODERATE.</li>
+        <li>For official warnings see IMD (mausam.imd.gov.in). State boundaries are not drawn; the map shows points only.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>Weather: Open-Meteo forecast and ERA5 archive · Map: Amazon Location Service · Statistics rebuilt weekly by AWS Lambda (EventBridge Scheduler) into S3</footer>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin=""></script>
+  <script src="https://unpkg.com/chart.js@4.4.4/dist/chart.umd.js" crossorigin=""></script>
+  <script src="config.js"></script>
+  <script src="india.js"></script>
+</body>
+</html>

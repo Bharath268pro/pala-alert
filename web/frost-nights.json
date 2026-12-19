@@ -1,0 +1,167 @@
+{
+ "source": "Open-Meteo historical archive (ERA5 reanalysis), scanned with the Pala Alert rules",
+ "ranges": [
+  [
+   "2024-12-01",
+   "2025-02-15"
+  ],
+  [
+   "2025-12-01",
+   "2026-02-15"
+  ]
+ ],
+ "nights": [
+  {
+   "night": "2024-12-16",
+   "high": 1,
+   "moderate": 2,
+   "areas": [
+    {
+     "area": "jalandhar",
+     "level": "MODERATE",
+     "min_temp_c": 3.0
+    },
+    {
+     "area": "hoshiarpur",
+     "level": "HIGH",
+     "min_temp_c": 0.4
+    },
+    {
+     "area": "kapurthala",
+     "level": "MODERATE",
+     "min_temp_c": 3.3
+    }
+   ]
+  },
+  {
+   "night": "2024-12-15",
+   "high": 0,
+   "moderate": 2,
+   "areas": [
+    {
+     "area": "hoshiarpur",
+     "level": "MODERATE",
+     "min_temp_c": 3.2
+    },
+    {
+     "area": "kapurthala",
+     "level": "MODERATE",
+     "min_temp_c": 3.7
+    }
+   ]
+  },
+  {
+   "night": "2026-01-23",
+   "high": 0,
+   "moderate": 2,
+   "areas": [
+    {
+     "area": "jalandhar",
+     "level": "MODERATE",
+     "min_temp_c": 3.9
+    },
+    {
+     "area": "kapurthala",
+     "level": "MODERATE",
+     "min_temp_c": 3.7
+    }
+   ]
+  },
+  {
+   "night": "2024-12-09",
+   "high": 0,
+   "moderate": 1,
+   "areas": [
+    {
+     "area": "hoshiarpur",
+     "level": "MODERATE",
+     "min_temp_c": 3.8
+    }
+   ]
+  },
+  {
+   "night": "2024-12-13",
+   "high": 0,
+   "moderate": 1,
+   "areas": [
+    {
+     "area": "hoshiarpur",
+     "level": "MODERATE",
+     "min_temp_c": 3.1
+    }
+   ]
+  },
+  {
+   "night": "2024-12-17",
+   "high": 0,
+   "moderate": 1,
+   "areas": [
+    {
+     "area": "hoshiarpur",
+     "level": "MODERATE",
+     "min_temp_c": 3.4
+    }
+   ]
+  },
+  {
+   "night": "2025-01-08",
+   "high": 0,
+   "moderate": 1,
+   "areas": [
+    {
+     "area": "hoshiarpur",
+     "level": "MODERATE",
+     "min_temp_c": 3.1
+    }
+   ]
+  },
+  {
+   "night": "2025-01-14",
+   "high": 0,
+   "moderate": 1,
+   "areas": [
+    {
+     "area": "hoshiarpur",
+     "level": "MODERATE",
+     "min_temp_c": 3.9
+    }
+   ]
+  },
+  {
+   "night": "2026-01-11",
+   "high": 0,
+   "moderate": 1,
+   "areas": [
+    {
+     "area": "hisar",
+     "level": "MODERATE",
+     "min_temp_c": 1.9
+    }
+   ]
+  },
+  {
+   "night": "2026-01-12",
+   "high": 0,
+   "moderate": 1,
+   "areas": [
+    {
+     "area": "jalandhar",
+     "level": "MODERATE",
+     "min_temp_c": 1.9
+    }
+   ]
+  },
+  {
+   "night": "2026-01-17",
+   "high": 0,
+   "moderate": 1,
+   "areas": [
+    {
+     "area": "hoshiarpur",
+     "level": "MODERATE",
+     "min_temp_c": 2.7
+    }
+   ]
+  }
+ ]
+}

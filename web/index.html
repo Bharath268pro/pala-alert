@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pala Alert · पाला अलर्ट · ਕੋਰਾ ਅਲਰਟ</title>
+  <meta name="description" content="Frost warnings for potato and mustard farmers in North India.">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">❄</span>
+      <div>
+        <h1>Pala Alert</h1>
+        <p class="tag">पाला अलर्ट · ਕੋਰਾ ਅਲਰਟ · frost warnings for farmers</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="lang" role="group" aria-label="Message language">
+        <button data-lang="hi" class="active">हिंदी</button>
+        <button data-lang="pa">ਪੰਜਾਬੀ</button>
+        <button data-lang="en">English</button>
+      </div>
+      <a class="vol-link" href="india.html">Frost across India →</a>
+      <a class="vol-link" href="volunteer.html">Volunteer sign-in →</a>
+    </div>
+  </header>
+
+  <!-- Farmer alert page: #/alert/<id> -->
+  <main id="alert-view" hidden>
+    <section class="alert-card" aria-live="polite">
+      <p class="mode-badge" id="alert-mode"></p>
+      <h2 id="alert-title"></h2>
+      <p class="alert-text" id="alert-text"></p>
+      <audio id="alert-audio" controls preload="none"></audio>
+      <p class="hint" id="alert-voice-note"></p>
+      <button id="ack-btn" class="big">✔ I will irrigate · मैं सिंचाई करूँगा · ਮੈਂ ਸਿੰਚਾਈ ਕਰਾਂਗਾ</button>
+      <p id="ack-status" class="status"></p>
+      <div id="alert-extras"></div>
+      <a href="#/" class="back">← All areas</a>
+    </section>
+  </main>
+
+  <!-- Dashboard -->
+  <main id="dash-view">
+    <section class="village-check" aria-labelledby="vc-title">
+      <h2 id="vc-title">Check my village · अपना गाँव देखें · ਆਪਣਾ ਪਿੰਡ ਵੇਖੋ</h2>
+      <div class="ask-row">
+        <input id="vc-text" type="search" maxlength="100" placeholder="Village or town, e.g. Mahilpur, Hoshiarpur">
+        <button id="vc-btn">Search</button>
+      </div>
+      <p class="hint">Search uses Amazon Location Service. The forecast is for the village's exact location (about 5 km), using the same frost rules.</p>
+      <div id="vc-results" class="vc-results"></div>
+      <div id="vc-card" class="cards"></div>
+    </section>
+
+    <section class="controls">
+      <div class="mode-switch" role="tablist">
+        <button id="tab-live" class="active" role="tab">Tonight</button>
+        <button id="tab-replay" role="tab">Replay a real night</button>
+      </div>
+      <div id="replay-controls" hidden>
+        <label>Real risky nights found in the archive
+          <select id="night-select"></select>
+        </label>
+        <label>or any date <input type="date" id="night-date" min="2022-01-01"></label>
+      </div>
+      <p class="data-line"><span class="mode-badge" id="mode-badge">…</span> <span id="data-source"></span></p>
+    </section>
+
+    <section class="layout">
+      <div id="map" aria-label="Map of areas coloured by frost risk"></div>
+      <div id="cards" class="cards" aria-live="polite"></div>
+    </section>
+
+    <section class="ask" aria-labelledby="ask-title">
+      <h2 id="ask-title">Ask about tonight · सवाल पूछें · ਸਵਾਲ ਪੁੱਛੋ</h2>
+      <div class="ask-row">
+        <select id="ask-area" aria-label="Area"></select>
+        <input id="ask-text" type="text" maxlength="500" placeholder="e.g. सिंचाई कब करूँ? / When should I irrigate?">
+        <button id="ask-btn">Ask</button>
+        <button id="mic-btn" title="Ask by voice">🎤 Speak</button>
+      </div>
+      <p class="hint">Answers use only tonight's forecast facts. If the model is unavailable or adds a number that isn't in the facts, you get the fixed rules message instead.</p>
+      <div id="answer" class="answer" hidden>
+        <p class="q" id="answer-q"></p>
+        <p class="a" id="answer-a"></p>
+        <audio id="answer-audio" controls preload="none" hidden></audio>
+        <p class="meta" id="answer-meta"></p>
+      </div>
+    </section>
+
+    <section class="limits">
+      <h2>What this does not claim</h2>
+      <ul>
+        <li>Frost rules are a heuristic (clear sky, calm wind, 2 m air at or below 4 °C). They are not validated against field observations.</li>
+        <li>District cards use a district centre point. "Check my village" uses the village's location, rounded to about 5 km. Neither is your exact field.</li>
+        <li>Replay uses the ERA5 reanalysis archive, which tends to run warmer than station readings on clear nights.</li>
+        <li>Farmers shown are SIMULATED. Polly has no Punjabi voice, so Punjabi alerts are shown in Gurmukhi and spoken in Hindi.</li>
+        <li>Punjabi and Hindi wording should be checked by native speakers before real use.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>Weather: Open-Meteo (forecast and ERA5 archive) · Maps and village search: Amazon Location Service · Runs on AWS: API Gateway, WAF, Lambda, DynamoDB, Step Functions, EventBridge Scheduler, Polly, Transcribe, Bedrock, SNS, Cognito, CloudWatch, S3, Amplify Hosting</footer>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin=""></script>
+  <script src="config.js"></script>
+  <script src="help.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
