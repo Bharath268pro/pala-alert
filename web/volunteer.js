@@ -206,18 +206,23 @@
         $("b-state").replaceChildren(...states.map((s) => el("option", { value: s.id, text: s.name.en + " · " + s.name.hi })));
         $("b-state").value = "PB";
       }
+      $("b-form").querySelector("button").disabled = false;
       $("b-body").replaceChildren(...(subscriptions.length ? subscriptions.map((s) => el("tr", {}, [
         el("td", { text: s.email }),
         el("td", { text: s.state ? stateNames[s.state] || s.state : "(confirm the email to see the state)" }),
         el("td", { text: s.confirmed ? "✔ confirmed" : "⏳ waiting for confirmation click" }),
       ])) : [el("tr", {}, [el("td", { colspan: "3", class: "hint", text: "No subscriptions yet." })])]));
     } catch (e) {
-      if (e.message !== "signed out") $("b-status").textContent = "Could not load bulletins: " + e.message;
+      if (e.message !== "signed out") $("b-status").textContent = "Could not load the state list (" + e.message + "). Reload the page to try again.";
     }
   }
 
   async function subscribeBulletin(ev) {
     ev.preventDefault();
+    if (!$("b-state").value) {
+      $("b-status").textContent = "The state list hasn't loaded yet. Reload the page, then pick a state.";
+      return;
+    }
     try {
       const res = await adminApi("/bulletins", { method: "POST", body: JSON.stringify({ state: $("b-state").value, email: $("b-email").value }) });
       $("b-status").textContent = "AWS has emailed " + res.email + " a confirmation link for " + (stateNames[res.state] || res.state) + " bulletins.";
