@@ -107,7 +107,7 @@ NOW = 1_800_000_000
 
 def test_validate_reading():
     r = sensors.validate_reading({"ts": NOW, "air_c": "1.24", "leaf_c": -1, "rh_pct": 90}, "f-harjit", NOW * 1000)
-    assert r == {"farmer_id": "f-harjit", "received_ms": NOW * 1000, "ts": NOW, "air_c": 1.2, "leaf_c": -1.0, "rh_pct": 90.0}
+    assert r == {"farmer_id": "f-harjit", "received_ms": NOW * 1000, "ts": NOW, "air_c": 1.2, "leaf_c": -1.0, "rh_pct": 90.0, "source": "SENSOR"}
     for bad in ({"air_c": 99}, {"leaf_c": 1}, {"air_c": "x"}, {"air_c": 1, "rh_pct": 120}):
         with pytest.raises(sensors.ReadingError):
             sensors.validate_reading(bad, "f-harjit", NOW * 1000)

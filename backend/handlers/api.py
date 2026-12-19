@@ -128,7 +128,8 @@ def _target(params: dict) -> tuple[dict, Assessment, str, str]:
 # ---------- routes ----------
 
 def get_areas(_query, _body):
-    roster = [farmers.public_view(f) for f in farmers.list_all()]
+    # Real farmers' names and villages stay private: only SIMULATED demo records are ever public.
+    roster = [farmers.public_view(f) for f in farmers.list_all() if f.get("simulated")]
     return 200, {"areas": AREAS, "farmers": roster}
 
 

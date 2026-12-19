@@ -35,7 +35,7 @@ India already has strong building blocks: IMD and GKMS agro-advisories, the Megh
 4. **Ask by voice.** A farmer can ask a follow-up question by voice. Amazon Transcribe handles Hindi and Punjabi, and Bedrock Nova Micro answers behind a Guardrail. Every number in the answer is checked against the forecast, and the app falls back to a fixed message if a number doesn't match.
 5. **What to do and where to get help.** On risky nights a panel lists tonight's actions, the Kisan Call Centre number, and official links for IMD, PMFBY/RWBCIS, MIDH and SDRF. It quotes no unverified figures.
 6. **Frost record.** A printable page with the night's hourly data, the thresholds used, the data source and the alert timeline, useful when talking to an agriculture or insurance office. It is clearly marked as not an official claim document.
-7. **Farm sensor + auto-irrigation (AWS IoT Core).** A field sensor can *raise* the risk when it measures frost on the leaf (it can never lower it). With auto-irrigation on, a HIGH alert sets the pump's device shadow to ON until 08:00.
+7. **Farm sensor + auto-irrigation (AWS IoT Core).** Every 15 minutes a cloud virtual sensor publishes live current conditions for each registered farm to IoT Core, the same topic a field device would use. A reading that shows frost *raises* the risk (it can never lower it). With auto-irrigation on, a HIGH alert sets the pump's device shadow to ON until 08:00, and the virtual pump reports it back.
 8. **Frost across India.** Four winters (2022–23 to 2025–26, plus the current one) of real archive weather for 66 points in all 36 states and union territories, run through the same rules. Charts show frost nights per state, a state's trend and the month distribution. Volunteers can subscribe to **state bulletins** for nights when their state is at risk.
 9. **Warning lead time.** For every live alert the app records how many hours of warning the farmer had before the first frost-prone hour, and shows it on the alert board, the record and CloudWatch.
 
@@ -65,7 +65,7 @@ Browser ─► Amplify Hosting (public site, volunteer page, india.html, record.
                                     └─ /admin/* (Cognito "volunteers") ─► Lambda admin (farmers, devices, alerts, bulletins, run check)
 
 AWS IoT Core: pala/farms/<id>/telemetry ─► IoT rule ─► Lambda sensor_ingest ─► DynamoDB · device shadows for pumps
-EventBridge Scheduler (weekly) ─► Lambda climatology ─► Open-Meteo archive (ERA5) ─► S3 stats ─► charts
+EventBridge Scheduler (daily) ─► Lambda climatology ─► Open-Meteo archive (ERA5) ─► S3 stats ─► charts
 DynamoDB Streams ─► Lambda ─► CloudWatch custom metrics · Dashboard + alarms ─► SNS ops · AWS Budgets · X-Ray
 ```
 
@@ -87,7 +87,7 @@ Everything is defined in **AWS CDK (TypeScript)**, deployed in us-east-1, and fu
 ## Design choices
 
 - **Code decides, AI explains.** The alert itself never passes through a model. Generative AI appears only in follow-up questions, where it is grounded in the night's facts, guarded and number-checked, with a fixed fallback.
-- **Honesty labels everywhere.** Data is marked LIVE, REPLAY, SIMULATED or SENSOR. Seeded demo farmers are SIMULATED; replays use real archive weather.
+- **Live by default, honest labels everywhere.** Every view uses tonight's live forecast unless you choose REPLAY (real archive weather for a past night). Sensor readings are marked SENSOR (a device) or VIRTUAL (cloud virtual sensor fed by live current conditions). Registered farmers are real volunteers and are never listed publicly.
 - **Workflow over fire-and-forget.** Step Functions' `waitForTaskToken` makes "did the farmer act?" a first-class state, with escalation built in.
 - **Least privilege and abuse protection.** WAF managed rules plus rate limiting, Cognito-group authorization on admin routes, a referer-restricted map key, and SNS filter policies so each farmer gets only their own alerts.
 - **Accessible by default.** Large text, audio for every alert, three languages, no login needed for farmers, and a printable record.
@@ -104,10 +104,10 @@ Everything is defined in **AWS CDK (TypeScript)**, deployed in us-east-1, and fu
 
 - The thresholds are a heuristic and have not been validated against field crop-damage data.
 - ERA5 archive data is coarse and runs warm on clear nights, so the history likely *under*-counts frost, especially at hill stations.
-- No real farmers are enrolled yet. The 9 seeded farmers are SIMULATED.
+- Only team volunteers are enrolled so far, not farmers in the field.
 - Polly has no Punjabi voice, so Punjabi alerts are written in Gurmukhi and spoken in Hindi. The translations need review by native speakers.
 - SMS needs DLT registration in India, so alerts currently go by email with a link and audio.
-- The farm sensor is simulated. A real device would use MQTT with X.509 certificates.
+- No physical sensor is deployed yet. The VIRTUAL sensor uses Open-Meteo's live modelled current conditions (ground-surface temperature stands in for leaf temperature), so it is a second live signal, not a field measurement. A real device would publish to the same IoT topic over MQTT with X.509 certificates.
 
 ## What's next
 

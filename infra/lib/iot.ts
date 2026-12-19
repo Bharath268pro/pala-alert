@@ -6,7 +6,7 @@ import { Construct } from "constructs";
 
 /** AWS IoT Core: farm sensor telemetry -> Lambda, and device-shadow permissions for auto-irrigation. */
 export class FarmIot extends Construct {
-  constructor(scope: Construct, id: string, props: { ingestFn: lambda.IFunction; shadowWriters: lambda.IFunction[]; thingAdmins: lambda.IFunction[] }) {
+  constructor(scope: Construct, id: string, props: { ingestFn: lambda.IFunction; shadowWriters: lambda.IFunction[]; thingAdmins: lambda.IFunction[]; publishers?: lambda.IFunction[] }) {
     super(scope, id);
     const stack = cdk.Stack.of(this);
 
@@ -31,6 +31,11 @@ export class FarmIot extends Construct {
     for (const fn of props.shadowWriters) {
       fn.addToRolePolicy(endpoint);
       fn.addToRolePolicy(new iam.PolicyStatement({ actions: ["iot:UpdateThingShadow", "iot:GetThingShadow"], resources: [thingArn] }));
+    }
+    const telemetryTopic = `arn:aws:iot:${stack.region}:${stack.account}:topic/pala/farms/*/telemetry`;
+    for (const fn of props.publishers ?? []) {
+      fn.addToRolePolicy(endpoint);
+      fn.addToRolePolicy(new iam.PolicyStatement({ actions: ["iot:Publish"], resources: [telemetryTopic] }));
     }
     for (const fn of props.thingAdmins) {
       fn.addToRolePolicy(endpoint);

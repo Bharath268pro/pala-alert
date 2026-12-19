@@ -34,12 +34,13 @@ DynamoDB Streams (alert status changes) ─► Lambda stream_metrics ─► Clou
 CloudWatch dashboard "PalaAlert" + alarms ─► SNS ops email · AWS Budgets monthly alert
 
 All-India frost data:
-  EventBridge Scheduler (Mondays 06:00 IST) ─► Lambda climatology ─► Open-Meteo archive, 66 points in all 36 states/UTs
+  EventBridge Scheduler (daily 06:00 IST) ─► Lambda climatology ─► Open-Meteo archive, 66 points in all 36 states/UTs
         └─► frost rules per night, 2022-23 → now ─► S3 stats/state-frost.json ─► GET /states/history ─► india.html charts
   5 PM evening check ─► tonight per state ─► SNS "StateBulletins" (filter policy: state) ─► subscribed volunteers
 
 Farm sensors (AWS IoT Core):
-  device ─MQTT─► pala/farms/<farmer>/telemetry ─► IoT rule ─► Lambda sensor_ingest ─► DynamoDB SENSOR#<farmer>
+  virtual sensor (Lambda, every 15 min, live Open-Meteo current conditions) or a real device
+    ─► pala/farms/<farmer>/telemetry ─► IoT rule ─► Lambda sensor_ingest ─► DynamoDB SENSOR#<farmer>
   prepare alert: fresh sensor reading can raise risk to HIGH ─► HIGH + auto-irrigation ─► device shadow desired.pump=ON
 ```
 
@@ -85,7 +86,7 @@ python -m pip install pytest boto3
 python -m pytest -q
 ```
 
-64 tests cover the rules, message templates, Q&A grounding, API routing, village search parsing, farmer validation, the volunteer group check, per-point caching, metrics format, stream status detection, state coverage, climatology counts, state bulletins, sensor validation and adjustment, lead time, frost records, and bulletin and device admin routes. They run offline.
+73 tests cover the rules, message templates, Q&A grounding, API routing, village search parsing, farmer validation, the volunteer group check, per-point caching, metrics format, stream status detection, state coverage, climatology counts, state bulletins, sensor validation and adjustment, lead time, frost records, bulletin and device admin routes, live forecasts after midnight, the virtual sensor and pump, and keeping farmers private. They run offline.
 
 ## Deploy
 
@@ -96,7 +97,6 @@ cd infra
 npm install
 npx cdk deploy --profile bharathG -c alertEmail=you@example.com -c ackTimeoutMinutes=3 --outputs-file ..\cdk-outputs.json
 cd ..
-python scripts\seed_farmers.py   # loads the 9 SIMULATED demo farmers
 .\scripts\deploy_web.ps1         # uploads web/ to Amplify with API URL, map key and Cognito settings
 ```
 
@@ -126,7 +126,7 @@ The stack prints `AppUrl` (Amplify), `UserPoolId`, `DashboardUrl` and `EvaluateF
 5. Show the Step Functions run in the console waiting for the farmer. Open an alert from the board and press **I will irrigate**: the board shows ACKED and the run ends at "Farmer confirmed". Another alert times out and shows ESCALATED ("Volunteer notified").
 6. Open **Frost across India** (`india.html`): tonight's risk for every state and UT on the map, then the 4-winter charts (frost nights per state, one state's trend, Dec/Jan/Feb).
 7. On a HIGH card, open the **help panel** and the **frost record** (Print / Save as PDF).
-8. Volunteer page: **Add sensor** for Harjit, turn auto-irrigation on, then run `python scripts/sim_farm_sensor.py f-harjit --frost`. Replay 2024-12-16: the alert shows "💧 pump" and the simulator switches its pump on.
+8. Volunteer page: **Add sensor** for a farmer at a cold place and turn auto-irrigation on. Within 15 minutes a VIRTUAL reading (live current conditions) arrives through AWS IoT Core. When that farmer's alert is HIGH, the board shows "💧 pump" and the virtual pump reports ON in the device shadow.
 9. Open the CloudWatch dashboard (`DashboardUrl`): alerts sent, confirmed and escalated, lead time, sensors and pumps, bulletins, Bedrock vs fallback answers, API and WAF traffic, and alarms.
 
 Rebuild the all-India statistics on demand:
@@ -140,14 +140,14 @@ aws lambda invoke --profile bharathG --region us-east-1 --function-name <Climato
 - The frost thresholds are a heuristic. They are not validated against field observations or crop-damage data.
 - Forecasts are for a village rounded to a ~5 km cell (district centre for the demo cards), not an individual field.
 - ERA5 reanalysis runs warmer than station readings on clear nights, so replay likely under-counts frost nights.
-- The 9 seeded farmers are SIMULATED demo records. Farmers added by volunteers are real entries, but no real farmers have been enrolled.
+- Everything runs on live data by default. REPLAY (real archive weather) is only used when you pick a past night. Farmers are added by volunteers (the old SIMULATED demo farmers were removed), and registered farmers are never listed on the public site.
 - Polly has no Punjabi voice, so Punjabi alerts are shown in Gurmukhi and spoken in Hindi.
 - Hindi and Punjabi wording should be checked by native speakers.
 - SMS isn't used: commercial SMS in India requires DLT registration. Alerts go by SNS email with a link, and the farmer page plays the audio.
 - Farmers don't sign in: an alert is confirmed by whoever holds its unguessable link. Volunteer actions require Cognito sign-in in the `volunteers` group. The public API sits behind AWS WAF (managed rules + 300 requests per 5 minutes per IP) and API Gateway throttling.
 - Guardrails are tuned for English, so their coverage of Hindi and Punjabi questions is limited. The number check still applies in every language.
 - All-India statistics use 1–3 points per state, and ERA5's coarse grid smooths hill stations, so Ooty and Munnar rarely show frost even though it happens there. Treat the counts as comparisons between states and winters, not official totals.
-- The farm sensor is SIMULATED (`scripts/sim_farm_sensor.py` publishes over the IoT HTTPS API with AWS credentials). A real device would use MQTT over TLS with an X.509 certificate and an IoT policy. Sensors can only raise the risk, never lower it.
+- No physical sensor is deployed. The VIRTUAL sensor (`handlers/virtual_sensor.py`) publishes Open-Meteo's live modelled current conditions, with ground-surface temperature standing in for leaf temperature. It's a second live signal, not a field measurement. `scripts/sim_farm_sensor.py` is a test device. A real device would use MQTT over TLS with an X.509 certificate and an IoT policy. Sensors can only raise the risk, never lower it.
 - Auto-irrigation only sets a desired pump state. Whether and how a real pump switches is up to the device and the farmer.
 - Government schemes are described in general terms with links. Coverage, eligibility and amounts vary by state, crop and year.
 - Lead time is measured only for LIVE alerts. Replays show a "planned" lead time from the 17:00 schedule.
@@ -156,11 +156,11 @@ aws lambda invoke --profile bharathG --region us-east-1 --function-name <Climato
 
 ```
 backend/pala/      rules engine, Open-Meteo client, templates, Q&A, speech, storage, places, farmers, alerts, metrics
-backend/handlers/  Lambda entry points: api, admin, evaluate, alert_steps, stream_metrics
+backend/handlers/  Lambda entry points: api, admin, evaluate, alert_steps, stream_metrics, climatology, sensor_ingest, virtual_sensor
 backend/tests/     offline tests
 web/               public site + volunteer.html (no build step); config.js is rewritten at deploy
 infra/             CDK app (TypeScript): pala-stack, auth (Cognito), monitoring (CloudWatch), security (WAF, Budgets)
-scripts/           archive scan for replay nights, farmer seeding, web deploy
+scripts/           archive scan for replay nights, test sensor device, removal of old demo farmers, web deploy
 ```
 
 AI coding tool used: Claude Code.

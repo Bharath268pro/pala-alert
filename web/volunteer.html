@@ -34,10 +34,16 @@
       <h2>Run a check now</h2>
       <div class="row">
         <button id="run-tonight" class="btn primary">Check tonight for all farmers</button>
-        <select id="replay-night" aria-label="Real risky night"></select>
-        <button id="run-replay" class="btn">Replay this real night</button>
       </div>
-      <p id="run-status" class="hint">The check also runs by itself every evening at 5 PM IST (EventBridge Scheduler).</p>
+      <p id="run-status" class="hint">LIVE forecast. The check also runs by itself every evening at 5 PM IST (EventBridge Scheduler). Farms with a device get a VIRTUAL sensor reading every 15 minutes (AWS IoT Core).</p>
+      <details>
+        <summary>Demo: replay a past night</summary>
+        <div class="row">
+          <select id="replay-night" aria-label="Real risky night"></select>
+          <button id="run-replay" class="btn">Replay this real night</button>
+        </div>
+        <p class="hint">REPLAY uses real archive weather for a past night. Alerts are labelled REPLAY.</p>
+      </details>
     </section>
 
     <section class="panel">

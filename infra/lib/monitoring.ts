@@ -148,7 +148,7 @@ export class Monitoring extends Construct {
           }),
           new cloudwatch.GraphWidget({
             title: "Farm sensors, pumps and state bulletins", width: 12, height: 6, stacked: false,
-            left: [custom("SensorReadings", "Sensor readings"), custom("SensorRejected", "Rejected readings"),
+            left: [custom("SensorReadings", "Sensor readings"), custom("VirtualReadings", "Virtual sensor published"), custom("SensorRejected", "Rejected readings"),
               custom("PumpRequests", "Auto-irrigation requests"), custom("BulletinsSent", "State bulletins")],
           }),
         ],

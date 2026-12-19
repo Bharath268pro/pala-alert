@@ -67,8 +67,12 @@ def _split(payload: object, expected: int) -> list[list[HourReading]]:
 
 
 def forecast(points: list[tuple[float, float]], days: int = 3) -> list[list[HourReading]]:
-    """Hourly forecast for each point, in IST, starting today."""
-    params = _points_params(points) | {"forecast_days": days}
+    """Hourly forecast for each point, in IST, from yesterday 00:00.
+
+    past_days=1 keeps last evening's hours, so between midnight and 08:00 the night
+    that is still running has its full 18:00 -> 08:00 window.
+    """
+    params = _points_params(points) | {"forecast_days": days, "past_days": 1}
     return _split(_get(FORECAST_URL, params), len(points))
 
 
@@ -79,3 +83,22 @@ def archive(points: list[tuple[float, float]], start: date, end: date, timeout: 
         "end_date": end.isoformat(),
     }
     return _split(_get(ARCHIVE_URL, params, timeout=timeout), len(points))
+
+
+CURRENT_VARS = "temperature_2m,relative_humidity_2m,wind_speed_10m,soil_temperature_0cm"
+
+
+def current(points: list[tuple[float, float]]) -> list[dict]:
+    """Latest modelled conditions (15-minute resolution) for each point: the input of the virtual sensor."""
+    params = {
+        "latitude": ",".join(f"{lat:.4f}" for lat, _ in points),
+        "longitude": ",".join(f"{lon:.4f}" for _, lon in points),
+        "current": CURRENT_VARS,
+        "timezone": TIMEZONE,
+        "wind_speed_unit": "kmh",
+    }
+    payload = _get(FORECAST_URL, params)
+    items = payload if isinstance(payload, list) else [payload]
+    if len(items) != len(points):
+        raise OpenMeteoError(f"expected {len(points)} locations, got {len(items)}")
+    return [item.get("current") or {} for item in items]

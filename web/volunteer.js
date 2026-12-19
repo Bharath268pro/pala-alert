@@ -183,13 +183,13 @@
     const s = f.sensor;
     if (s) {
       const ageMin = Math.round((Date.now() / 1000 - s.ts) / 60);
-      box.appendChild(el("div", { text: "SENSOR " + s.air_c + " °C air" + (s.leaf_c !== undefined ? ", leaf " + s.leaf_c + " °C" : "") + (s.rh_pct !== undefined ? ", RH " + s.rh_pct + " %" : "") }));
+      box.appendChild(el("div", { text: (s.source || "SENSOR") + " " + s.air_c + " °C air" + (s.leaf_c !== undefined ? (s.source === "VIRTUAL" ? ", ground " : ", leaf ") + s.leaf_c + " °C" : "") + (s.rh_pct !== undefined ? ", RH " + s.rh_pct + " %" : "") }));
       box.appendChild(el("div", { class: "sub", text: ageMin <= 60 ? ageMin + " min ago (used for alerts)" : "last reading " + Math.round(ageMin / 60) + " h ago (too old to use)" }));
     } else {
       box.appendChild(el("div", { class: "sub", text: "No readings yet · " + f.device.thing }));
     }
     const pump = f.shadow && (f.shadow.reported.pump || f.shadow.desired.pump);
-    if (pump) box.appendChild(el("div", { text: "💧 pump " + (f.shadow.reported.pump || "requested " + f.shadow.desired.pump) }));
+    if (pump) box.appendChild(el("div", { text: "💧 pump " + (f.shadow.reported.pump ? f.shadow.reported.pump + (f.shadow.reported.virtual ? " (virtual pump)" : "") : "requested " + f.shadow.desired.pump) }));
     const toggle = el("button", { class: "btn", text: f.device.auto_irrigation ? "Auto-irrigation ON · turn off" : "Auto-irrigation OFF · turn on" });
     toggle.addEventListener("click", () => setDevice(!f.device.auto_irrigation, toggle));
     box.appendChild(toggle);

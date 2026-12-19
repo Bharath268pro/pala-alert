@@ -59,6 +59,28 @@ def request_pump(farmer_id: str, alert_id: str, reason: str, until: str) -> None
     _data_client().update_thing_shadow(thingName=thing_name(farmer_id), payload=json.dumps(payload).encode())
 
 
+def publish_reading(farmer_id: str, reading: dict) -> None:
+    """Publish a reading to the farm's telemetry topic, the same path a real device uses."""
+    _data_client().publish(topic=topic(farmer_id), qos=1, payload=json.dumps(reading).encode())
+
+
+def pump_to_report(state: dict | None, now_ist_iso: str) -> str | None:
+    """What a pump obeying the shadow should report: ON while desired ON and before `until`, else OFF.
+    Returns None when the reported state is already right."""
+    if not state:
+        return None
+    desired, reported = state.get("desired", {}), state.get("reported", {})
+    want = "ON" if desired.get("pump") == "ON" and str(desired.get("until", "")) > now_ist_iso else "OFF"
+    if reported.get("pump") == want or (want == "OFF" and "pump" not in reported and "pump" not in desired):
+        return None
+    return want
+
+
+def report_pump(farmer_id: str, pump: str, virtual: bool = True) -> None:
+    payload = {"state": {"reported": {"pump": pump, "virtual": virtual}}}
+    _data_client().update_thing_shadow(thingName=thing_name(farmer_id), payload=json.dumps(payload).encode())
+
+
 def shadow(farmer_id: str) -> dict | None:
     try:
         raw = _data_client().get_thing_shadow(thingName=thing_name(farmer_id))["payload"].read()

@@ -18,6 +18,7 @@ MAX_AGE = timedelta(minutes=60)
 LEAF_FROST_C = 0.0
 AIR_FROST_C = 2.0
 HUMID_PCT = 85.0
+SOURCES = ("SENSOR", "VIRTUAL")  # VIRTUAL = cloud virtual sensor fed by live Open-Meteo current conditions
 
 
 class ReadingError(ValueError):
@@ -47,6 +48,10 @@ def validate_reading(raw: dict, farmer_id: str, received_ms: int) -> dict:
         reading[key] = round(value, 1)
     if "air_c" not in reading:
         raise ReadingError("air_c is required")
+    source = raw.get("source", "SENSOR")
+    if source not in SOURCES:
+        raise ReadingError("source must be SENSOR or VIRTUAL")
+    reading["source"] = source
     return reading
 
 
@@ -65,6 +70,7 @@ def adjust_with_sensor(assessment: Assessment, reading: dict | None, now_epoch: 
     """Return the assessment, raised to HIGH if a fresh sensor reading shows frost conditions."""
     if not is_fresh(reading, now_epoch) or not confirms_frost(reading):
         return assessment
-    reasons = list(assessment.reasons) + (["sensor_confirms_frost"] if "sensor_confirms_frost" not in assessment.reasons else [])
+    reason = "virtual_sensor_confirms_frost" if reading.get("source") == "VIRTUAL" else "sensor_confirms_frost"
+    reasons = list(assessment.reasons) + ([reason] if reason not in assessment.reasons else [])
     irrigate_by = assessment.irrigate_by or (now_ist + timedelta(minutes=30)).strftime("%H:%M")
     return replace(assessment, level=HIGH, reasons=reasons, irrigate_by=irrigate_by)

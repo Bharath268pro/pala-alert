@@ -13,6 +13,7 @@
     cloud_cover_protects: "Cloud cover kept warmth in",
     wind_protects: "Wind mixed the air",
     sensor_confirms_frost: "Farm sensor measured frost conditions",
+    virtual_sensor_confirms_frost: "Virtual sensor (live current conditions) showed frost",
     stale_forecast: "Forecast too old: no advice given",
     incomplete_forecast: "Forecast missing hours",
   };

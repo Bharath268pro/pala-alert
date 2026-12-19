@@ -21,7 +21,7 @@ Do these once. Several only you can do, because they involve your email or passw
 1. **Confirm the SNS emails.** AWS sent "AWS Notification – Subscription Confirmation" emails for the FarmerAlerts, VolunteerAlerts, OpsAlerts and StateBulletins topics. Click **Confirm subscription** in each. Unconfirmed topics deliver nothing.
 2. **Volunteer login.** Cognito emailed you a temporary password. The first time you sign in at `volunteer.html`, it asks you to set a new one.
 3. **Enable Bedrock (optional but recommended).** AWS console → Amazon Bedrock → **Model access** (us-east-1) → enable **Amazon Nova Micro**. Until then, voice and text questions get the fixed rules message, which is labelled as such.
-4. **Seed demo farmers** if the Farmers table is empty: `python scripts\seed_farmers.py` (9 SIMULATED farmers).
+4. **Add real farmers** on `volunteer.html` (section 3.2): yourself and teammates, with your own emails. Put at least one at a village that `india.html` shows at risk tonight, so live alerts fire. (The old SIMULATED demo farmers were removed with `scripts\remove_sim_farmers.py`.)
 5. **Security housekeeping.** Move the `*_credentials.csv` / `*_accessKeys.csv` files out of the project folders and never commit them.
 
 In PowerShell, load the full PATH before any `aws`, `npx` or `python` command:
@@ -84,9 +84,9 @@ $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";"
 - **When frost happens:** risky nights by month (Dec, Jan, Feb).
 - **Coldest nights per state:** the date, place and lowest °C for the selected winter.
 - **About this data:** explains the sources and limits. Read it before you quote any numbers.
-- *AWS:* a weekly EventBridge schedule → Lambda `climatology` → S3 `stats/state-frost.json` → API.
+- *AWS:* a daily EventBridge schedule (06:00 IST) → Lambda `climatology` → S3 `stats/state-frost.json` → API.
 
-To rebuild the statistics now instead of waiting for Monday:
+To rebuild the statistics now instead of waiting for 06:00:
 
 ```powershell
 aws lambda invoke --profile bharathG --region us-east-1 --function-name PalaAlert-ClimatologyFn76ED8AFB-mSqoDTDjcFp7 --invocation-type Event out.json
@@ -117,19 +117,20 @@ aws lambda invoke --profile bharathG --region us-east-1 --function-name PalaAler
 - *AWS:* the DynamoDB GSI (alerts by night); Step Functions shows each run.
 
 ### 3.5 Farm sensor and auto-irrigation
-- In the Farmers table, click **Add sensor** on a farmer (for example Harjit). This creates the IoT thing `farm-<farmerId>`.
+- In the Farmers table, click **Add sensor** on a farmer. This creates the IoT thing `farm-<farmerId>`.
 - Click **Auto-irrigation OFF · turn on** to switch it on.
 - The row shows the latest sensor reading and its age, plus the pump state from the device shadow.
-- Send readings with the simulator. It needs a network that doesn't block `*.iot.amazonaws.com`, such as a phone hotspot rather than campus Wi-Fi:
+- **Live readings arrive by themselves.** Every 15 minutes the cloud **virtual sensor** (Lambda `VirtualSensorFn`, EventBridge Scheduler) reads Open-Meteo's live current conditions for the farm: air temperature, humidity, wind, and modelled ground-surface temperature. It publishes them to AWS IoT Core on `pala/farms/<farmerId>/telemetry`, the same topic a real device uses. The row shows **VIRTUAL** with the reading's age.
+- To see readings arrive: AWS IoT Core → **MQTT test client** → subscribe to `pala/farms/#`. To trigger one now instead of waiting:
 
   ```powershell
-  python scripts\sim_farm_sensor.py f-harjit --frost
+  aws lambda invoke --profile bharathG --region us-east-1 --function-name <VirtualSensorFunction> out.json
   ```
 
-  `--frost` sends leaf below 0 °C and humid air. Leave it out to send normal readings. Options: `--count 3 --interval 10`.
-- Then **Replay this real night** for 2024-12-16. Harjit's alert is HIGH, the board shows **💧 pump**, and the device shadow gets `desired.pump = ON` until 08:00. A running simulator reports the pump back as ON.
+- A real device can publish to the same topic. `scripts\sim_farm_sensor.py <farmerId> --frost` is a test device; it needs a network that doesn't block `*.iot.amazonaws.com`.
+- When tonight's check makes that farmer's alert HIGH (from the forecast, or because the virtual sensor shows frost now), the board shows **💧 pump** and the device shadow gets `desired.pump = ON` until 08:00. On its next run the virtual pump reports `ON`, and `OFF` again after 08:00.
 - Rules: a fresh reading (under 60 minutes old) can only **raise** the risk to HIGH. It never lowers it.
-- To check the shadow in the console: AWS IoT Core → **All devices → Things** → `farm-f-harjit` → **Device Shadows** → Classic Shadow.
+- To check the shadow in the console: AWS IoT Core → **All devices → Things** → `farm-<farmerId>` → **Device Shadows** → Classic Shadow.
 
 ### 3.6 State frost bulletins
 - In **State frost bulletins**, pick a state, enter an email, and click **Subscribe**. Confirm the email SNS sends.
@@ -145,7 +146,7 @@ aws lambda invoke --profile bharathG --region us-east-1 --function-name PalaAler
 | **Step Functions** → `pala-alert-farmer-alert` → Executions | Graph view: Prepare → Notify (waiting) → *Farmer confirmed* or *Tell village volunteer* |
 | **CloudWatch** → Dashboards → `PalaAlert` | Alerts sent, confirmed and escalated; warning lead time; sensors, pumps and bulletins; Bedrock vs fallback answers; API traffic and errors; WAF allowed vs blocked; alarms |
 | **CloudWatch** → Alarms | 3 alarms (`pala-alert-api-5xx`, `pala-alert-lambda-errors`, `pala-alert-evening-check-failed`) → OpsAlerts email |
-| **EventBridge** → Scheduler → Schedules | `EveningCheck` 17:00 Asia/Kolkata daily, `WeeklyClimatology` Monday 06:00 |
+| **EventBridge** → Scheduler → Schedules | `pala-alert-evening-check` 17:00 IST daily, `pala-alert-daily-climatology` 06:00 IST daily, `pala-alert-virtual-sensor` every 15 minutes |
 | **DynamoDB** → Tables → `PalaAlert-Data…` → Explore items | `FARMER`, `ALERT#…`, `SENSOR#…`, `BULLETIN#…`, cached cells |
 | **S3** → media bucket | `audio/` (Polly), `voice/` + `transcripts/` (Transcribe), `stats/` (India data) |
 | **IoT Core** → Message routing → Rules | `pala_farm_telemetry` → Lambda; **MQTT test client** subscribed to `pala/farms/#` shows live readings |
@@ -162,10 +163,10 @@ aws lambda invoke --profile bharathG --region us-east-1 --function-name PalaAler
 1. Public site → **Replay** 2024-12-16 → check the HIGH card, **Listen**, switch language, open the help panel and the frost record.
 2. Ask one voice question.
 3. `india.html` → look at tonight's map, then switch winters in the charts.
-4. Volunteer page → sign in → make sure Harjit has a sensor with auto-irrigation ON → optionally run the simulator with `--frost`.
+4. Volunteer page → sign in → make sure your cold-place farmer has a sensor with auto-irrigation ON and a recent VIRTUAL reading.
 5. **Replay this real night** 2024-12-16.
 6. Open your email → click the alert link → **I will irrigate**. Leave a second alert unconfirmed.
-7. Wait 3 minutes → **Refresh** the board: one **ACKED**, one **ESCALATED**, and a pump badge on Harjit.
+7. Wait 3 minutes → **Refresh** the board: one **ACKED**, one **ESCALATED**, and a pump badge on the cold-place farmer if its alert is HIGH.
 8. Step Functions: open both executions.
 9. CloudWatch dashboard: the counts went up (allow 1–2 minutes for metrics to appear).
 

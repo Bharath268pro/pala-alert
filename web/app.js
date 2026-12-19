@@ -24,6 +24,8 @@
     wind_protects: "Wind mixes the air and limits ground frost",
     stale_forecast: "Forecast is more than 6 hours old, so no advice is given",
     incomplete_forecast: "Forecast is missing hours for tonight",
+    sensor_confirms_frost: "Farm sensor measured frost conditions",
+    virtual_sensor_confirms_frost: "Virtual sensor (live current conditions) shows frost now",
   };
 
   const state = { lang: "hi", areas: [], farmers: [], night: null, date: null, selected: null, markers: {}, village: null, villageMarker: null };
@@ -163,6 +165,8 @@
       card.addEventListener("click", (ev) => { if (!["BUTTON", "AUDIO"].includes(ev.target.tagName)) selectArea(area.id, false); });
       cards.appendChild(card);
     });
+    const calm = state.night.mode === "LIVE" && Object.values(state.night.areas).every((e) => e.assessment.level === "LOW");
+    $("calm-note").hidden = !calm;
     if (state.selected) markSelected(state.selected);
     if (state.village && state.village.entry) renderVillageCard();
   }

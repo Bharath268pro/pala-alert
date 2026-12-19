@@ -182,6 +182,7 @@ export class PalaAlertStack extends cdk.Stack {
     const evaluateFn = fn("EvaluateFn", "handlers.evaluate.handler", 120, { STATE_BULLETIN_TOPIC_ARN: bulletinTopic.topicArn });
     const climatologyFn = fn("ClimatologyFn", "handlers.climatology.handler", 600);
     const sensorFn = fn("SensorIngestFn", "handlers.sensor_ingest.handler", 10);
+    const virtualSensorFn = fn("VirtualSensorFn", "handlers.virtual_sensor.handler", 60);
     const prepareFn = fn("PrepareFn", "handlers.alert_steps.prepare", 30);
     const notifyFn = fn("NotifyFn", "handlers.alert_steps.notify", 15, { FARMER_TOPIC_ARN: farmerTopic.topicArn, APP_URL: appUrl });
     const escalateFn = fn("EscalateFn", "handlers.alert_steps.escalate", 15, { VOLUNTEER_TOPIC_ARN: volunteerTopic.topicArn });
@@ -193,6 +194,7 @@ export class PalaAlertStack extends cdk.Stack {
     const streamFn = fn("StreamMetricsFn", "handlers.stream_metrics.handler", 15);
 
     for (const f of [apiFn, evaluateFn, prepareFn, notifyFn, escalateFn, adminFn, sensorFn]) data.grantReadWriteData(f);
+    data.grantReadData(virtualSensorFn);
     media.grantReadWrite(climatologyFn); // stats/*.json
     bulletinTopic.grantPublish(evaluateFn);
     adminFn.addToRolePolicy(new iam.PolicyStatement({
@@ -203,7 +205,7 @@ export class PalaAlertStack extends cdk.Stack {
       actions: ["sns:GetSubscriptionAttributes"],
       resources: [`${bulletinTopic.topicArn}:*`],
     }));
-    new FarmIot(this, "FarmIot", { ingestFn: sensorFn, shadowWriters: [prepareFn], thingAdmins: [adminFn] });
+    new FarmIot(this, "FarmIot", { ingestFn: sensorFn, shadowWriters: [prepareFn, virtualSensorFn], thingAdmins: [adminFn], publishers: [virtualSensorFn] });
     media.grantReadWrite(apiFn); // audio cache, voice uploads, transcripts (Transcribe uses the caller's access)
     media.grantReadWrite(prepareFn);
     farmerTopic.grantPublish(notifyFn);
@@ -309,15 +311,25 @@ export class PalaAlertStack extends cdk.Stack {
       flexibleTimeWindow: { mode: "OFF" },
       target: { arn: evaluateFn.functionArn, roleArn: schedulerRole.roleArn, input: "{}" },
     });
-    // All-India frost statistics: refresh the winter in progress every Monday at 06:00 IST.
+    // All-India frost statistics: refresh the winter in progress every day at 06:00 IST (finished winters are cached).
     climatologyFn.grantInvoke(schedulerRole);
-    new scheduler.CfnSchedule(this, "WeeklyClimatology", {
-      name: "pala-alert-weekly-climatology",
+    new scheduler.CfnSchedule(this, "DailyClimatology", {
+      name: "pala-alert-daily-climatology",
       description: "Rebuild state frost statistics from the Open-Meteo archive.",
-      scheduleExpression: "cron(0 6 ? * MON *)",
+      scheduleExpression: "cron(0 6 * * ? *)",
       scheduleExpressionTimezone: "Asia/Kolkata",
       flexibleTimeWindow: { mode: "OFF" },
       target: { arn: climatologyFn.functionArn, roleArn: schedulerRole.roleArn, input: "{}" },
+    });
+
+    // Cloud virtual sensor: live Open-Meteo current conditions -> AWS IoT Core, every 15 minutes.
+    virtualSensorFn.grantInvoke(schedulerRole);
+    new scheduler.CfnSchedule(this, "VirtualSensor", {
+      name: "pala-alert-virtual-sensor",
+      description: "Publish VIRTUAL farm sensor readings (live current conditions) to AWS IoT Core.",
+      scheduleExpression: "rate(15 minutes)",
+      flexibleTimeWindow: { mode: "OFF" },
+      target: { arn: virtualSensorFn.functionArn, roleArn: schedulerRole.roleArn, input: "{}" },
     });
 
     // ---------- volunteer sign-in (Cognito) ----------
@@ -366,6 +378,7 @@ export class PalaAlertStack extends cdk.Stack {
       functions: {
         api: apiFn, evaluate: evaluateFn, prepare: prepareFn, notify: notifyFn, escalate: escalateFn,
         admin: adminFn, streamMetrics: streamFn, climatology: climatologyFn, sensorIngest: sensorFn,
+        virtualSensor: virtualSensorFn,
       },
       evaluateFn,
       workflow: alertWorkflow,

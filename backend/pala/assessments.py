@@ -25,6 +25,11 @@ def tonight(now: datetime | None = None) -> date:
     return (now - timedelta(days=1)).date() if now.hour < 8 else now.date()
 
 
+def _all_no_data(assessments) -> bool:
+    """A LIVE result with no usable data is retried on the next request instead of being served from cache."""
+    return all(a.get("level") == "NO_DATA" for a in assessments)
+
+
 def _build(series, night: date, fetched_at: datetime | None, now: datetime | None) -> dict:
     return {
         area["id"]: assess(readings, night, fetched_at=fetched_at, now=now).to_dict()
@@ -38,7 +43,7 @@ def live(force: bool = False) -> dict:
     night = tonight(now)
     key = f"LIVE#{night.isoformat()}"
     cached = store.get(key)
-    if cached and not force:
+    if cached and not force and not _all_no_data(cached["areas"].values()):
         fetched = datetime.fromisoformat(cached["fetched_at"])
         if now - fetched < timedelta(minutes=LIVE_CACHE_MINUTES):
             return cached
@@ -115,7 +120,8 @@ def for_points(points: list[tuple[float, float]], night: str | None = None) -> d
         cached = store.get(prefix + cell_key(cell))
         fresh = cached and (
             not live_mode
-            or now - datetime.fromisoformat(cached["fetched_at"]) < timedelta(minutes=LIVE_CACHE_MINUTES)
+            or (now - datetime.fromisoformat(cached["fetched_at"]) < timedelta(minutes=LIVE_CACHE_MINUTES)
+                and cached["assessment"].get("level") != "NO_DATA")
         )
         if fresh:
             results[cell_key(cell)] = cached
