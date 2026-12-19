@@ -203,7 +203,7 @@ export class PalaAlertStack extends cdk.Stack {
     }));
     adminFn.addToRolePolicy(new iam.PolicyStatement({
       actions: ["sns:GetSubscriptionAttributes"],
-      resources: [`${bulletinTopic.topicArn}:*`],
+      resources: [bulletinTopic.topicArn, `${bulletinTopic.topicArn}:*`],
     }));
     new FarmIot(this, "FarmIot", { ingestFn: sensorFn, shadowWriters: [prepareFn, virtualSensorFn], thingAdmins: [adminFn], publishers: [virtualSensorFn] });
     media.grantReadWrite(apiFn); // audio cache, voice uploads, transcripts (Transcribe uses the caller's access)
@@ -212,12 +212,12 @@ export class PalaAlertStack extends cdk.Stack {
     volunteerTopic.grantPublish(escalateFn);
     evaluateFn.grantInvoke(adminFn);
     adminFn.addToRolePolicy(new iam.PolicyStatement({
-      actions: ["sns:Subscribe", "sns:Unsubscribe"],
+      actions: ["sns:Subscribe", "sns:Unsubscribe", "sns:ListSubscriptionsByTopic", "sns:GetSubscriptionAttributes", "sns:SetSubscriptionAttributes"],
       resources: [farmerTopic.topicArn],
     }));
     // Unsubscribe is authorized on the subscription ARN, which lives under the topic ARN.
     adminFn.addToRolePolicy(new iam.PolicyStatement({
-      actions: ["sns:Unsubscribe"],
+      actions: ["sns:Unsubscribe", "sns:GetSubscriptionAttributes", "sns:SetSubscriptionAttributes"],
       resources: [`${farmerTopic.topicArn}:*`],
     }));
 

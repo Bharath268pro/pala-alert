@@ -90,16 +90,64 @@ def create(data: dict, created_by: str, simulated: bool = False, sns=None, now: 
         farmer["place"]["area_id"] = data["place"]["area_id"]
     topic = os.environ.get("FARMER_TOPIC_ARN")
     if farmer["email"] and topic:
-        result = (sns or _sns()).subscribe(
-            TopicArn=topic,
-            Protocol="email",
-            Endpoint=farmer["email"],
-            Attributes={"FilterPolicy": json.dumps({"farmer_id": [farmer["id"]]})},
-            ReturnSubscriptionArn=True,
-        )
-        farmer["subscription_arn"] = result.get("SubscriptionArn")
+        farmer["subscription_arn"] = _subscribe(sns or _sns(), topic, farmer["email"], farmer["id"])
     store.put(PK, farmer, sk=farmer["id"])
     return farmer
+
+
+def _subscribe(sns, topic: str, email: str, farmer_id: str) -> str | None:
+    """Email subscription that delivers this farmer's alerts.
+
+    SNS keeps one subscription per email per topic. When the email is already subscribed (an earlier
+    farmer with the same email, or the ops address that receives every alert), join that subscription
+    instead of failing: add this farmer to its filter policy, or reuse it as is when it has no filter.
+    """
+    try:
+        result = sns.subscribe(
+            TopicArn=topic, Protocol="email", Endpoint=email,
+            Attributes={"FilterPolicy": json.dumps({"farmer_id": [farmer_id]})},
+            ReturnSubscriptionArn=True,
+        )
+        return result.get("SubscriptionArn")
+    except Exception as e:
+        if "already exists" not in str(e):
+            raise
+    existing = _find_subscription(sns, topic, email)
+    if not existing or not existing.startswith("arn:"):
+        raise FarmerError("this email has an unconfirmed alert subscription: click the confirmation link in its inbox, then add the farmer again")
+    policy = _filter_policy(sns, existing)
+    if policy is not None:
+        ids = list(dict.fromkeys(policy.get("farmer_id", []) + [farmer_id]))
+        sns.set_subscription_attributes(SubscriptionArn=existing, AttributeName="FilterPolicy",
+                                        AttributeValue=json.dumps({"farmer_id": ids}))
+    return existing
+
+
+def _find_subscription(sns, topic: str, email: str) -> str | None:
+    for page in sns.get_paginator("list_subscriptions_by_topic").paginate(TopicArn=topic):
+        for sub in page["Subscriptions"]:
+            if sub.get("Protocol") == "email" and sub.get("Endpoint", "").lower() == email.lower():
+                return sub["SubscriptionArn"]
+    return None
+
+
+def _filter_policy(sns, arn: str) -> dict | None:
+    """The subscription's filter policy, or None when it receives every message."""
+    raw = sns.get_subscription_attributes(SubscriptionArn=arn)["Attributes"].get("FilterPolicy")
+    return json.loads(raw) if raw else None
+
+
+def _unsubscribe(sns, arn: str, farmer_id: str) -> None:
+    """Stop this farmer's alerts; keep the subscription if other farmers (or all alerts) still use it."""
+    policy = _filter_policy(sns, arn)
+    if policy is None:
+        return  # shared subscription that receives every alert (e.g. the ops address)
+    ids = [i for i in policy.get("farmer_id", []) if i != farmer_id]
+    if ids:
+        sns.set_subscription_attributes(SubscriptionArn=arn, AttributeName="FilterPolicy",
+                                        AttributeValue=json.dumps({"farmer_id": ids}))
+    else:
+        sns.unsubscribe(SubscriptionArn=arn)
 
 
 def delete(farmer_id: str, sns=None) -> bool:
@@ -109,8 +157,8 @@ def delete(farmer_id: str, sns=None) -> bool:
     arn = farmer.get("subscription_arn") or ""
     if arn.startswith("arn:"):
         try:
-            (sns or _sns()).unsubscribe(SubscriptionArn=arn)
-        except Exception:  # pending or already removed subscriptions can't be unsubscribed
+            _unsubscribe(sns or _sns(), arn, farmer_id)
+        except Exception:  # pending or already removed subscriptions can't be changed
             pass
     store.delete(PK, sk=farmer_id)
     return True

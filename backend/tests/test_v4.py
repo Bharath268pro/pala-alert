@@ -1,5 +1,6 @@
 """v4: live data after midnight, reading source labels, cloud virtual sensor."""
 
+import json
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -112,3 +113,72 @@ def test_live_no_data_is_not_served_from_cache(monkeypatch):
     monkeypatch.setattr(assessments, "forecast", lambda pts, days=3: [_forecast_from_yesterday(night)])
     out = assessments.for_point(34.1, 74.8)
     assert out["assessment"]["level"] == HIGH
+
+
+class ConflictSns:
+    """SNS stub where the email already has a subscription on the topic."""
+
+    def __init__(self, policy):
+        self.policy = policy
+        self.set_calls, self.unsubscribed = [], []
+
+    def subscribe(self, **kw):
+        raise Exception("InvalidParameter: Subscription already exists with different attributes")
+
+    def get_paginator(self, _name):
+        sns = self
+
+        class Pager:
+            def paginate(self, TopicArn):
+                return [{"Subscriptions": [{"Protocol": "email", "Endpoint": "Me@Example.com", "SubscriptionArn": "arn:sub/1"}]}]
+        return Pager()
+
+    def get_subscription_attributes(self, SubscriptionArn):
+        return {"Attributes": {"FilterPolicy": json.dumps(self.policy)} if self.policy else {}}
+
+    def set_subscription_attributes(self, SubscriptionArn, AttributeName, AttributeValue):
+        self.policy = json.loads(AttributeValue)
+        self.set_calls.append(self.policy)
+
+    def unsubscribe(self, SubscriptionArn):
+        self.unsubscribed.append(SubscriptionArn)
+
+
+FARMER_IN = {"name": "Bharath", "lang": "en", "place": {"name": "Dehradun", "lat": 30.32, "lon": 78.03}, "email": "me@example.com"}
+
+
+def _patch_store(monkeypatch):
+    from pala import farmers
+    saved = {}
+    monkeypatch.setenv("FARMER_TOPIC_ARN", "arn:topic")
+    monkeypatch.setattr(farmers.store, "put", lambda pk, item, sk=None, **k: saved.__setitem__(sk, item))
+    monkeypatch.setattr(farmers.store, "get", lambda pk, sk=None: saved.get(sk))
+    monkeypatch.setattr(farmers.store, "delete", lambda pk, sk=None: saved.pop(sk, None))
+    return farmers
+
+
+def test_same_email_joins_existing_filtered_subscription(monkeypatch):
+    farmers = _patch_store(monkeypatch)
+    sns = ConflictSns({"farmer_id": ["f-earlier"]})
+    f = farmers.create(FARMER_IN, "volunteer", sns=sns)
+    assert f["subscription_arn"] == "arn:sub/1"
+    assert sns.policy == {"farmer_id": ["f-earlier", f["id"]]}
+    farmers.delete(f["id"], sns=sns)
+    assert sns.policy == {"farmer_id": ["f-earlier"]} and not sns.unsubscribed
+
+
+def test_ops_address_without_filter_is_reused_and_never_unsubscribed(monkeypatch):
+    farmers = _patch_store(monkeypatch)
+    sns = ConflictSns(None)
+    f = farmers.create(FARMER_IN, "volunteer", sns=sns)
+    assert f["subscription_arn"] == "arn:sub/1" and not sns.set_calls
+    farmers.delete(f["id"], sns=sns)
+    assert not sns.unsubscribed and not sns.set_calls
+
+
+def test_last_farmer_on_subscription_unsubscribes(monkeypatch):
+    farmers = _patch_store(monkeypatch)
+    sns = ConflictSns({"farmer_id": []})
+    f = farmers.create(FARMER_IN, "volunteer", sns=sns)
+    farmers.delete(f["id"], sns=sns)
+    assert sns.unsubscribed == ["arn:sub/1"]
