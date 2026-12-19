@@ -24,6 +24,7 @@ $config = [ordered]@{
   mapKey = $mapKey
   cognitoDomain = "$($outputs.CognitoDomain)".TrimEnd("/")
   clientId = "$($outputs.UserPoolClientId)"
+  calls = [bool]$outputs.ConnectInstanceId
 } | ConvertTo-Json -Compress
 Set-Content -Path (Join-Path $stage "config.js") -Value "window.PALA_CONFIG = $config;" -Encoding utf8
 $zip = "$stage.zip"

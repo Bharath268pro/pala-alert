@@ -15,6 +15,7 @@ import * as sns from "aws-cdk-lib/aws-sns";
 import * as subs from "aws-cdk-lib/aws-sns-subscriptions";
 import * as sfn from "aws-cdk-lib/aws-stepfunctions";
 import * as tasks from "aws-cdk-lib/aws-stepfunctions-tasks";
+import { PhoneCalls } from "./calls";
 import { Construct } from "constructs";
 import { VolunteerAuth } from "./auth";
 import { FarmIot } from "./iot";
@@ -32,6 +33,8 @@ export class PalaAlertStack extends cdk.Stack {
 
     // Context: -c alertEmail=you@example.com -c ackTimeoutMinutes=3 -c guardrail=false -c budgetUsd=25
     const alertEmail: string | undefined = this.node.tryGetContext("alertEmail");
+    // Phone calls need Amazon Connect, which AISPL (India) accounts can't create: off unless -c calls=true.
+    const withCalls = String(this.node.tryGetContext("calls") ?? "false") === "true";
     const ackTimeoutMinutes = Number(this.node.tryGetContext("ackTimeoutMinutes") ?? 120);
     const withGuardrail = String(this.node.tryGetContext("guardrail") ?? "true") !== "false";
     const budgetUsd = Number(this.node.tryGetContext("budgetUsd") ?? 25);
@@ -183,6 +186,7 @@ export class PalaAlertStack extends cdk.Stack {
     const climatologyFn = fn("ClimatologyFn", "handlers.climatology.handler", 600);
     const sensorFn = fn("SensorIngestFn", "handlers.sensor_ingest.handler", 10);
     const virtualSensorFn = fn("VirtualSensorFn", "handlers.virtual_sensor.handler", 60);
+    const callResponseFn = fn("CallResponseFn", "handlers.call_response.handler", 8);
     const prepareFn = fn("PrepareFn", "handlers.alert_steps.prepare", 30);
     const notifyFn = fn("NotifyFn", "handlers.alert_steps.notify", 15, { FARMER_TOPIC_ARN: farmerTopic.topicArn, APP_URL: appUrl });
     const escalateFn = fn("EscalateFn", "handlers.alert_steps.escalate", 15, { VOLUNTEER_TOPIC_ARN: volunteerTopic.topicArn });
@@ -193,7 +197,7 @@ export class PalaAlertStack extends cdk.Stack {
     });
     const streamFn = fn("StreamMetricsFn", "handlers.stream_metrics.handler", 15);
 
-    for (const f of [apiFn, evaluateFn, prepareFn, notifyFn, escalateFn, adminFn, sensorFn]) data.grantReadWriteData(f);
+    for (const f of [apiFn, evaluateFn, prepareFn, notifyFn, escalateFn, adminFn, sensorFn, callResponseFn]) data.grantReadWriteData(f);
     data.grantReadData(virtualSensorFn);
     media.grantReadWrite(climatologyFn); // stats/*.json
     bulletinTopic.grantPublish(evaluateFn);
@@ -292,10 +296,14 @@ export class PalaAlertStack extends cdk.Stack {
     });
     alertWorkflow.grantStartExecution(evaluateFn);
     // Granted by the workflow's fixed name, not its resource, to avoid a dependency loop.
-    apiFn.addToRolePolicy(new iam.PolicyStatement({
-      actions: ["states:SendTaskSuccess", "states:SendTaskFailure", "states:SendTaskHeartbeat"],
-      resources: [`arn:aws:states:${this.region}:${this.account}:stateMachine:${WORKFLOW_NAME}`],
-    }));
+    for (const f of [apiFn, callResponseFn]) {
+      f.addToRolePolicy(new iam.PolicyStatement({
+        actions: ["states:SendTaskSuccess", "states:SendTaskFailure", "states:SendTaskHeartbeat"],
+        resources: [`arn:aws:states:${this.region}:${this.account}:stateMachine:${WORKFLOW_NAME}`],
+      }));
+    }
+    // Phone-call alerts (Amazon Connect), only with -c calls=true.
+    const phoneCalls = withCalls ? new PhoneCalls(this, "PhoneCalls", { responseFn: callResponseFn, callers: [notifyFn], collectors: [adminFn] }) : undefined;
     evaluateFn.addEnvironment("ALERT_STATE_MACHINE_ARN", alertWorkflow.stateMachineArn);
 
     // ---------- 17:00 IST every day ----------
@@ -378,7 +386,7 @@ export class PalaAlertStack extends cdk.Stack {
       functions: {
         api: apiFn, evaluate: evaluateFn, prepare: prepareFn, notify: notifyFn, escalate: escalateFn,
         admin: adminFn, streamMetrics: streamFn, climatology: climatologyFn, sensorIngest: sensorFn,
-        virtualSensor: virtualSensorFn,
+        virtualSensor: virtualSensorFn, callResponse: callResponseFn,
       },
       evaluateFn,
       workflow: alertWorkflow,
@@ -388,6 +396,11 @@ export class PalaAlertStack extends cdk.Stack {
 
     // ---------- outputs ----------
     new cdk.CfnOutput(this, "AppUrl", { value: appUrl });
+    if (phoneCalls) {
+      new cdk.CfnOutput(this, "ConnectInstanceId", { value: phoneCalls.instance.attrId });
+      new cdk.CfnOutput(this, "CallerIdNumber", { value: phoneCalls.phone.attrAddress });
+      new cdk.CfnOutput(this, "CallResponseFunction", { value: callResponseFn.functionName });
+    }
     new cdk.CfnOutput(this, "AmplifyAppId", { value: webApp.attrAppId });
     new cdk.CfnOutput(this, "ApiUrl", { value: api.url });
     new cdk.CfnOutput(this, "AlertWorkflowArn", { value: alertWorkflow.stateMachineArn });

@@ -86,7 +86,7 @@ python -m pip install pytest boto3
 python -m pytest -q
 ```
 
-73 tests cover the rules, message templates, Q&A grounding, API routing, village search parsing, farmer validation, the volunteer group check, per-point caching, metrics format, stream status detection, state coverage, climatology counts, state bulletins, sensor validation and adjustment, lead time, frost records, bulletin and device admin routes, live forecasts after midnight, the virtual sensor and pump, and keeping farmers private. They run offline.
+103 tests cover the rules, message templates, Q&A grounding, API routing, village search parsing, farmer validation, the volunteer group check, per-point caching, metrics format, stream status detection, state coverage, climatology counts, state bulletins, sensor validation and adjustment, lead time, frost records, bulletin and device admin routes, live forecasts after midnight, the virtual sensor and pump, keeping farmers private, shared email subscriptions, and phone-call alerts (number checks, call script, call outcomes). They run offline.
 
 ## Deploy
 
@@ -144,6 +144,7 @@ aws lambda invoke --profile bharathG --region us-east-1 --function-name <Climato
 - Polly has no Punjabi voice, so Punjabi alerts are shown in Gurmukhi and spoken in Hindi.
 - Hindi and Punjabi wording should be checked by native speakers.
 - SMS isn't used: commercial SMS in India requires DLT registration. Alerts go by SNS email with a link, and the farmer page plays the audio.
+- **Phone calls are built but off.** `infra/lib/calls.ts` (Amazon Connect instance, US caller ID, call flow) and `backend/pala/calls.py` / `handlers/call_response.py` call the farmer, speak the alert with Polly Kajal, and let them press 1 to confirm. That confirmation goes through the same `alerts.confirm()` as the web link. They deploy only with `-c calls=true`: **AISPL (India) AWS accounts can't create Amazon Connect instances**, and calling +91 numbers also needs an AWS Support country allow-list request. While calls are off, the volunteer page hides the phone field and the backend doesn't store phone numbers.
 - Farmers don't sign in: an alert is confirmed by whoever holds its unguessable link. Volunteer actions require Cognito sign-in in the `volunteers` group. The public API sits behind AWS WAF (managed rules + 300 requests per 5 minutes per IP) and API Gateway throttling.
 - Guardrails are tuned for English, so their coverage of Hindi and Punjabi questions is limited. The number check still applies in every language.
 - All-India statistics use 1–3 points per state, and ERA5's coarse grid smooths hill stations, so Ooty and Munnar rarely show frost even though it happens there. Treat the counts as comparisons between states and winters, not official totals.

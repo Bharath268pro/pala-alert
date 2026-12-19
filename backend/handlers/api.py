@@ -244,29 +244,10 @@ def get_alert(alert_id, _body):
 
 
 def post_ack(alert_id, _body):
-    item = alerts.get_raw(alert_id)
-    if not item:
-        raise BadRequest("alert not found", 404)
-    alert = json.loads(item["payload"])
-    if alert["status"] == "ACKED":
-        return 200, alert
-    if alert["status"] == "ESCALATED":
-        raise BadRequest("this alert was already passed to the village volunteer", 410)
-    token = item.get("task_token")
-    if not token:
-        raise BadRequest("alert is not waiting for a reply yet, try again in a moment", 409)
     try:
-        _sfn.send_task_success(taskToken=token, output=json.dumps({"acked": True}))
-    except (_sfn.exceptions.TaskTimedOut, _sfn.exceptions.TaskDoesNotExist, _sfn.exceptions.InvalidToken):
-        raise BadRequest("this alert has expired", 410)
-    now = assessments.now_ist()
-    alert["status"] = "ACKED"
-    alert["acked_at"] = now.isoformat(timespec="seconds")
-    if alert.get("mode") == "LIVE" and alert.get("assessment"):
-        alert["lead_hours_confirmed"] = leadtime.lead_hours(leadtime.first_risk_time(alert["assessment"]), now)
-        metrics.emit_value("ConfirmLeadHours", alert["lead_hours_confirmed"])
-    alerts.save(alert)
-    return 200, alert
+        return 200, alerts.confirm(alert_id, via="web", sfn=_sfn)
+    except alerts.ConfirmError as e:
+        raise BadRequest(str(e), e.status)
 
 
 # ---------- frost records ----------

@@ -12,6 +12,7 @@ import re
 import uuid
 
 from pala import store
+from pala.calls import PhoneError, normalise_phone
 from pala.messages import LANGS
 from pala.places import in_india, short_name
 from pala.villages import AREAS_BY_ID
@@ -45,12 +46,19 @@ def validate(data: dict) -> dict:
     email = str(data.get("email") or "").strip()
     if email and not EMAIL.match(email):
         raise FarmerError("email is not valid")
+    phone = None
+    if os.environ.get("CALLS_ENABLED") == "true":  # no numbers are collected while calls can't happen
+        try:
+            phone = normalise_phone(data.get("phone"))
+        except PhoneError as e:
+            raise FarmerError(str(e))
     return {
         "name": name,
         "lang": lang,
         "place": {"name": short_name(place.get("name") or title) or "Village", "title": title,
                   "lat": round(lat, 4), "lon": round(lon, 4)},
         "email": email or None,
+        "phone": phone,
     }
 
 

@@ -55,7 +55,7 @@
       </div>
       <div class="counts" id="alert-counts"></div>
       <table class="grid">
-        <thead><tr><th>Time</th><th>Farmer</th><th>Village</th><th>Risk</th><th>Status</th><th>Lowest</th><th>Irrigate by</th><th>Lead time</th><th></th></tr></thead>
+        <thead><tr><th>Time</th><th>Farmer</th><th>Village</th><th>Risk</th><th>Status</th><th>Lowest</th><th>Irrigate by</th><th>Lead time</th><th class="calls-only">Phone call</th><th></th></tr></thead>
         <tbody id="alerts-body"></tbody>
       </table>
     </section>
@@ -72,12 +72,13 @@
         <input id="f-village" placeholder="Search village (Amazon Location)" maxlength="100">
         <button type="button" id="f-search" class="btn">Find</button>
         <input id="f-email" type="email" placeholder="Email for alerts (optional)" maxlength="254">
+        <input id="f-phone" class="calls-only" type="tel" placeholder="Mobile for calls (optional)" maxlength="20" inputmode="tel">
         <button type="submit" id="f-add" class="btn primary" disabled>Add farmer</button>
       </form>
       <div id="f-results" class="vc-results"></div>
       <p id="f-chosen" class="hint"></p>
       <table class="grid">
-        <thead><tr><th>Name</th><th>Village</th><th>Language</th><th>Email alerts</th><th>Farm sensor (AWS IoT)</th><th>Added</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Village</th><th>Language</th><th>Email alerts</th><th class="calls-only">Phone calls</th><th>Farm sensor (AWS IoT)</th><th>Added</th><th></th></tr></thead>
         <tbody id="farmers-body"></tbody>
       </table>
       <p class="hint">Sensor readings arrive on MQTT topic <code>pala/farms/&lt;farmer id&gt;/telemetry</code>. With auto-irrigation on, a HIGH alert asks the farm's pump to switch on (device shadow) until 08:00. Try it with <code>python scripts/sim_farm_sensor.py &lt;farmer id&gt; --frost</code>.</p>

@@ -390,7 +390,7 @@
         window.PalaHelp ? window.PalaHelp.panel(alert.level, alert.farmer.lang, recordUrl) : null,
         el("p", {}, [el("a", { href: recordUrl, target: "_blank", rel: "noopener", text: "📄 Frost record for this alert" })]),
       );
-      setAckState(alert.status);
+      setAckState(alert.status, alert.confirmed_via);
       $("ack-btn").onclick = async () => {
         $("ack-btn").disabled = true;
         try { setAckState((await api("/alerts/" + encodeURIComponent(id) + "/ack", { method: "POST", body: "{}" })).status); }
@@ -403,10 +403,10 @@
     }
   }
 
-  function setAckState(status) {
+  function setAckState(status, via) {
     const btn = $("ack-btn"), out = $("ack-status");
     btn.hidden = false;
-    if (status === "ACKED") { btn.disabled = true; out.textContent = "✔ Confirmed. धन्यवाद · ਧੰਨਵਾਦ"; }
+    if (status === "ACKED") { btn.disabled = true; out.textContent = (via === "phone" ? "✔ Confirmed by phone call. " : "✔ Confirmed. ") + "धन्यवाद · ਧੰਨਵਾਦ"; }
     else if (status === "ESCALATED") { btn.disabled = true; out.textContent = "No reply in time: the village volunteer has been told."; }
     else { btn.disabled = false; out.textContent = ""; }
   }

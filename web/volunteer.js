@@ -114,12 +114,13 @@
         el("td", { text: a.min_temp_c !== null ? a.min_temp_c + " °C" : "" }),
         el("td", { text: a.irrigate_by || "" }),
         el("td", { text: leadText(a) }),
+        CALLS_ON ? el("td", { text: callText(a), title: (a.call && a.call.reason) || "" }) : null,
         el("td", {}, [
           el("a", { href: "index.html#/alert/" + a.id, target: "_blank", rel: "noopener", text: "Alert" }), " · ",
           el("a", { href: "record.html?alert=" + a.id, target: "_blank", rel: "noopener", text: "Record" }),
           a.pump_requested ? el("span", { class: "sim", text: "💧 pump" }) : null,
         ]),
-      ])) : [el("tr", {}, [el("td", { colspan: "9", class: "hint", text: "No alerts for the night of " + night + "." })])]));
+      ])) : [el("tr", {}, [el("td", { colspan: "10", class: "hint", text: "No alerts for the night of " + night + "." })])]));
     } catch (e) {
       if (e.message !== "signed out") $("alert-counts").textContent = "Could not load alerts: " + e.message;
     }
@@ -139,6 +140,18 @@
     }
   }
 
+  const CALL_TEXT = {
+    STARTED: "📞 Called", CONFIRMED: "✔ Confirmed by phone", NO_ANSWER: "No answer",
+    BLOCKED: "⛔ Blocked: India not yet allow-listed", FAILED: "Call failed", DISABLED: "Calls off",
+  };
+  function callText(a) {
+    if (a.confirmed_via === "phone") return CALL_TEXT.CONFIRMED;
+    return a.call ? CALL_TEXT[a.call.status] || a.call.status : "—";
+  }
+
+  // Phone calls (Amazon Connect) only exist when the stack was deployed with them (not on AISPL accounts).
+  const CALLS_ON = !!(window.PALA_CONFIG && window.PALA_CONFIG.calls);
+
   // ---------- farmers ----------
   async function loadFarmers() {
     try {
@@ -157,13 +170,14 @@
           el("td", { text: f.place.title || f.place.name, title: f.place.lat + ", " + f.place.lon }),
           el("td", { text: LANG_NAME[f.lang] || f.lang }),
           el("td", { text: email, title: "⏳ means the farmer has not yet clicked the AWS confirmation email" }),
+          CALLS_ON ? el("td", { text: f.phone ? "📞 " + f.phone.slice(0, 3) + " ••••• " + f.phone.slice(-4) : "—" }) : null,
           el("td", {}, [deviceCell(f)]),
           el("td", { text: (f.created_at || "").slice(0, 10) }),
           el("td", {}, [del]),
         ]);
       }));
     } catch (e) {
-      if (e.message !== "signed out") $("farmers-body").replaceChildren(el("tr", {}, [el("td", { colspan: "6", text: "Could not load farmers: " + e.message })]));
+      if (e.message !== "signed out") $("farmers-body").replaceChildren(el("tr", {}, [el("td", { colspan: "8", text: "Could not load farmers: " + e.message })]));
     }
   }
 
@@ -265,7 +279,7 @@
     try {
       const farmer = await adminApi("/farmers", {
         method: "POST",
-        body: JSON.stringify({ name: $("f-name").value, lang: $("f-lang").value, place: chosenPlace, email: $("f-email").value || null }),
+        body: JSON.stringify({ name: $("f-name").value, lang: $("f-lang").value, place: chosenPlace, email: $("f-email").value || null, phone: CALLS_ON ? $("f-phone").value || null : null }),
       });
       $("f-chosen").textContent = "Added " + farmer.name + (farmer.email ? ". AWS has emailed " + farmer.email + " a confirmation link; alerts start once it's clicked." : ".");
       $("farmer-form").reset();
@@ -311,6 +325,7 @@
   }
 
   async function start() {
+    if (!CALLS_ON) document.querySelectorAll(".calls-only").forEach((n) => n.remove());
     $("signin").addEventListener("click", signIn);
     $("signout").addEventListener("click", signOut);
     $("run-tonight").addEventListener("click", () => run(null));

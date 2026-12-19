@@ -43,24 +43,29 @@ export class Monitoring extends Construct {
       comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
-    const errorMetrics: Record<string, cloudwatch.IMetric> = {};
-    Object.entries(props.functions).forEach(([name, fn], i) => {
-      errorMetrics[`e${i}`] = fn.metricErrors({ period: cdk.Duration.minutes(5), statistic: "Sum", label: name });
-    });
-    const lambdaErrors = new cloudwatch.Alarm(this, "LambdaErrors", {
-      alarmName: "pala-alert-lambda-errors",
-      alarmDescription: "A Pala Alert Lambda function failed in the last 5 minutes.",
-      metric: new cloudwatch.MathExpression({
-        expression: Object.keys(errorMetrics).join("+"),
-        usingMetrics: errorMetrics,
-        period: cdk.Duration.minutes(5),
-        label: "All Lambda errors",
-      }),
-      threshold: 1,
-      evaluationPeriods: 1,
-      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
-      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-    });
+    // A math-expression alarm may sum at most 10 metrics, so functions are alarmed in groups of 10.
+    const fnEntries = Object.entries(props.functions);
+    const lambdaAlarms: cloudwatch.Alarm[] = [];
+    for (let g = 0; g * 10 < fnEntries.length; g++) {
+      const errorMetrics: Record<string, cloudwatch.IMetric> = {};
+      fnEntries.slice(g * 10, g * 10 + 10).forEach(([name, fn], i) => {
+        errorMetrics[`e${i}`] = fn.metricErrors({ period: cdk.Duration.minutes(5), statistic: "Sum", label: name });
+      });
+      lambdaAlarms.push(new cloudwatch.Alarm(this, g === 0 ? "LambdaErrors" : `LambdaErrors${g + 1}`, {
+        alarmName: g === 0 ? "pala-alert-lambda-errors" : `pala-alert-lambda-errors-${g + 1}`,
+        alarmDescription: "A Pala Alert Lambda function failed in the last 5 minutes.",
+        metric: new cloudwatch.MathExpression({
+          expression: Object.keys(errorMetrics).join("+"),
+          usingMetrics: errorMetrics,
+          period: cdk.Duration.minutes(5),
+          label: "Lambda errors",
+        }),
+        threshold: 1,
+        evaluationPeriods: 1,
+        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      }));
+    }
     const eveningCheck = new cloudwatch.Alarm(this, "EveningCheckFailed", {
       alarmName: "pala-alert-evening-check-failed",
       alarmDescription: "The 5 PM frost check failed, so farmers may not be alerted tonight.",
@@ -70,7 +75,7 @@ export class Monitoring extends Construct {
       comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
-    for (const alarm of [api5xx, lambdaErrors, eveningCheck]) alarm.addAlarmAction(notify);
+    for (const alarm of [api5xx, ...lambdaAlarms, eveningCheck]) alarm.addAlarmAction(notify);
 
     // ---------- dashboard ----------
     const fiveMin = { period: cdk.Duration.minutes(5), statistic: "Sum" };
@@ -147,13 +152,19 @@ export class Monitoring extends Construct {
             ],
           }),
           new cloudwatch.GraphWidget({
+            title: "Phone-call alerts (Amazon Connect)", width: 12, height: 6, stacked: false,
+            left: [custom("CallsStarted", "Calls started"), custom("CallsConfirmed", "Confirmed by phone (pressed 1)"),
+              custom("CallsNoAnswer", "No answer / no key"), custom("CallsBlocked", "Blocked (country not allow-listed)"),
+              custom("CallsFailed", "Failed")],
+          }),
+          new cloudwatch.GraphWidget({
             title: "Farm sensors, pumps and state bulletins", width: 12, height: 6, stacked: false,
             left: [custom("SensorReadings", "Sensor readings"), custom("VirtualReadings", "Virtual sensor published"), custom("SensorRejected", "Rejected readings"),
               custom("PumpRequests", "Auto-irrigation requests"), custom("BulletinsSent", "State bulletins")],
           }),
         ],
         [
-          new cloudwatch.AlarmStatusWidget({ title: "Alarms", width: 24, height: 3, alarms: [api5xx, lambdaErrors, eveningCheck] }),
+          new cloudwatch.AlarmStatusWidget({ title: "Alarms", width: 24, height: 3, alarms: [api5xx, ...lambdaAlarms, eveningCheck] }),
         ],
       ],
     });

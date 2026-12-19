@@ -7,6 +7,7 @@ escalate -> no ack before the timeout: tell the village volunteer
 
 from __future__ import annotations
 
+import json
 import os
 import time
 import uuid
@@ -14,7 +15,7 @@ from datetime import date, datetime, timedelta
 
 import boto3
 
-from pala import alerts, assessments, devices, farmers, leadtime, metrics, speech
+from pala import alerts, assessments, calls, devices, farmers, leadtime, metrics, speech
 from pala.frost import HIGH, Assessment
 from pala.messages import render
 from pala.sensors import adjust_with_sensor, is_fresh
@@ -114,7 +115,22 @@ def notify(event, _context):
         f"Frost record: {app}/record.html?alert={alert['id']}\n\n{HELP_LINE}",
         farmer_id=alert["farmer"]["id"],
     )
+    _call(alert, event["taskToken"])
     return {"alert_id": alert["id"], "status": "SENT"}
+
+
+def _call(alert: dict, task_token: str) -> None:
+    """Phone the farmer (Amazon Connect) if they gave a number. A failed call never fails the alert."""
+    farmer = farmers.get(alert["farmer"]["id"]) or {}
+    phone = farmer.get("phone")
+    if not phone:
+        return
+    result = calls.start_call(alert, phone)
+    result["at"] = assessments.now_ist().isoformat(timespec="seconds")
+    alert["call"] = result  # the number itself is never stored on the alert (alert pages are link-public)
+    alerts.save(alert, task_token=task_token)
+    metrics.emit(**{{"STARTED": "CallsStarted", "BLOCKED": "CallsBlocked"}.get(result["status"], "CallsFailed"): 1})
+    print(json.dumps({"call": {k: v for k, v in result.items() if k != "reason"}, "alert_id": alert["id"]}))
 
 
 def escalate(event, _context):

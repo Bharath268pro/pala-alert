@@ -170,6 +170,16 @@ aws lambda invoke --profile bharathG --region us-east-1 --function-name PalaAler
 8. Step Functions: open both executions.
 9. CloudWatch dashboard: the counts went up (allow 1–2 minutes for metrics to appear).
 
+## 6. Phone-call alerts (optional, off on this account)
+
+The call code is in the repo but not deployed. Amazon Connect can't be created on AISPL (India) AWS accounts. On a standard AWS account:
+
+```powershell
+npx cdk deploy --profile <profile> -c alertEmail=you@example.com -c calls=true --outputs-file ..\cdk-outputs.json
+```
+
+Then rerun `scripts\deploy_web.ps1`. The volunteer page shows a **Mobile for calls** field and a **Phone call** column. To call Indian numbers, open an AWS Support case: Service "Connect (Number Management)", category "Country Allowlisting for Outbound Calls", country India (+91, IN). To test without a phone, use Amazon Connect **Testing and Simulation** on the "Pala frost alert call" flow, with DTMF 1.
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |

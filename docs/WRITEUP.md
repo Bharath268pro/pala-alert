@@ -111,7 +111,8 @@ Everything is defined in **AWS CDK (TypeScript)**, deployed in us-east-1, and fu
 
 ## What's next
 
-- WhatsApp or IVR voice calls through a registered provider, so alerts reach farmers without email.
+- **Phone-call alerts are built but switched off.** Amazon Connect calls the farmer, Polly's neural voice reads the alert, and pressing 1 confirms it in the same Step Functions workflow. The code, the Connect infrastructure and its tests are in the repo (`infra/lib/calls.ts`, `backend/pala/calls.py`, `backend/handlers/call_response.py`). Our AWS account is provided by AISPL (India), and AWS doesn't allow Amazon Connect instances on AISPL accounts, so it can't run here. On a standard AWS account it turns on with `-c calls=true`. Indian numbers also need AWS to allow-list India (+91) for outbound calls.
+- WhatsApp messages through a registered provider, so alerts reach farmers without email.
 - Calibrating the thresholds with KVK field observations and IMD station data.
 - Native-speaker review of the Hindi and Punjabi text, and more languages (Haryanvi, Bhojpuri, Pahari).
 - Pilot with one KVK for a winter, measuring lead time and confirmation rates.
