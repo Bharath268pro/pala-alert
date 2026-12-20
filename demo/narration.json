@@ -1,0 +1,52 @@
+{
+ "voice": "Arjun",
+ "engine": "generative",
+ "note": "Narration voiced by Amazon Polly (generative voice Arjun, en-IN). Each scene's clip length follows its audio.",
+ "scenes": [
+  {
+   "id": "01-title",
+   "page": "title",
+   "text": "This is Pala Alert. On clear winter nights in North India, frost can kill a potato or mustard crop in hours. A light evening irrigation saves it, if the farmer is warned before dark, in their own language."
+  },
+  {
+   "id": "02-arch",
+   "page": "architecture",
+   "text": "It runs serverless on AWS, all in CDK. Amplify hosts the site, behind WAF and API Gateway. Lambda applies fixed frost rules, storing results in DynamoDB and S3. EventBridge Scheduler starts the check at five, and Step Functions runs one workflow per farmer. SNS sends alerts, Polly speaks them, Location Service finds villages, Cognito protects volunteers, and IoT Core connects sensors."
+  },
+  {
+   "id": "03-public",
+   "page": "live-public",
+   "text": "Here is the live site. Type a village, Amazon Location finds it, and tonight's forecast decides the risk. Gulmarg is at risk tonight, with a time to irrigate by. The alert switches to Hindi or Punjabi, and Polly reads it aloud."
+  },
+  {
+   "id": "04-volunteer",
+   "page": "live-alert",
+   "text": "Every evening at five, EventBridge Scheduler runs the check on live forecasts. Gulmarg and Sonamarg are at risk tonight, so alerts went out by email. The farmer opens the link, hears the alert, and confirms with one tap: I will irrigate."
+  },
+  {
+   "id": "05-stepfunctions",
+   "page": "stepfunctions",
+   "text": "Each alert is a Step Functions workflow. It emails through SNS, then waits with a task token. A confirmation ends the wait; no reply, and the volunteer is told. These are tonight's real runs."
+  },
+  {
+   "id": "06-iot",
+   "page": "iot",
+   "text": "On IoT Core, a virtual sensor publishes live ground temperature every fifteen minutes. It can only raise the risk, and on a high alert, the pump's device shadow switches on."
+  },
+  {
+   "id": "07-india",
+   "page": "live-india",
+   "text": "Across all thirty six states and territories, a daily Lambda replays four winters through the same rules. Volunteers get state bulletins, filtered by SNS."
+  },
+  {
+   "id": "08-cloudwatch",
+   "page": "cloudwatch",
+   "text": "Amazon CloudWatch watches it all, and every graph here is rendered live from CloudWatch. Custom metrics count alerts sent, confirmed and escalated, and the hours of warning before frost. Sensors, pumps and bulletins too. API traffic, WAF blocks, and Lambda errors share one dashboard. Alarms email the team, X-Ray traces requests, and an AWS Budget caps spend."
+  },
+  {
+   "id": "09-close",
+   "page": "close",
+   "text": "Code decides the risk; AI only speaks. Twenty AWS services, built for winter. Pala Alert."
+  }
+ ]
+}

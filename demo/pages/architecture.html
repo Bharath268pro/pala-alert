@@ -1,0 +1,53 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css">
+<style>
+.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;margin-top:34px}
+.col{background:rgba(17,28,46,.6);border:1px solid #22324a;border-radius:18px;padding:18px 14px}
+.col h3{font-size:22px;color:#94a3b8;text-transform:uppercase;letter-spacing:2px;margin:4px 8px 10px}
+.flow{margin-top:30px;font-size:26px;color:#cbd5e1;text-align:center}
+.flow b{color:#ff9900}
+</style></head><body><div class="wrap">
+<div class="kicker">Built on AWS</div>
+<h2>20 AWS services · serverless · all in AWS CDK</h2>
+<div class="src">Deployed stack <b>PalaAlert</b> · us-east-1</div>
+<div class="cols">
+ <div class="col"><h3>Front door</h3>
+  <div class="chip" data-k="Amplify"><span class="dot"></span>AWS Amplify Hosting</div>
+  <div class="chip" data-k="WAF"><span class="dot"></span>AWS WAF</div>
+  <div class="chip" data-k="API Gateway"><span class="dot"></span>Amazon API Gateway</div>
+  <div class="chip" data-k="Cognito"><span class="dot"></span>Amazon Cognito</div>
+  <div class="chip" data-k="Location"><span class="dot"></span>Amazon Location Service</div>
+ </div>
+ <div class="col"><h3>Decide &amp; orchestrate</h3>
+  <div class="chip" data-k="Lambda"><span class="dot"></span>AWS Lambda (11 functions)</div>
+  <div class="chip" data-k="EventBridge"><span class="dot"></span>EventBridge Scheduler</div>
+  <div class="chip" data-k="Step Functions"><span class="dot"></span>AWS Step Functions</div>
+  <div class="chip" data-k="DynamoDB"><span class="dot"></span>Amazon DynamoDB</div>
+  <div class="chip" data-k="S3"><span class="dot"></span>Amazon S3</div>
+ </div>
+ <div class="col"><h3>Reach the farmer</h3>
+  <div class="chip" data-k="SNS"><span class="dot"></span>Amazon SNS</div>
+  <div class="chip" data-k="Polly"><span class="dot"></span>Amazon Polly</div>
+  <div class="chip" data-k="Polly"><span class="dot"></span>Amazon Transcribe</div>
+  <div class="chip" data-k="Polly"><span class="dot"></span>Amazon Bedrock + Guardrails</div>
+  <div class="chip" data-k="IoT Core"><span class="dot"></span>AWS IoT Core</div>
+ </div>
+ <div class="col"><h3>Run it well</h3>
+  <div class="chip" data-k="CDK"><span class="dot"></span>AWS CDK / CloudFormation</div>
+  <div class="chip" data-k="CDK"><span class="dot"></span>AWS IAM</div>
+  <div class="chip" data-k="__end"><span class="dot"></span>Amazon CloudWatch</div>
+  <div class="chip" data-k="__end"><span class="dot"></span>AWS X-Ray</div>
+  <div class="chip" data-k="__end"><span class="dot"></span>AWS Budgets</div>
+ </div>
+</div>
+<div class="flow fade" id="flow">17:00 IST <b>EventBridge</b> → <b>Lambda</b> rules → <b>Step Functions</b> per farmer → <b>SNS</b> email + <b>Polly</b> audio → farmer confirms → workflow ends, or volunteer is told</div>
+</div>
+<script src="scene.js"></script>
+<script>
+const S = window.SCENE;
+document.querySelectorAll(".chip").forEach((c) => {
+  const k = c.dataset.k;
+  if (k === "__end") S.at(S.P.dur * 0.9, () => c.classList.add("on"));
+  else S.when(k, () => c.classList.add("on"));
+});
+S.when("EventBridge", () => document.getElementById("flow").classList.add("show"));
+</script></body></html>

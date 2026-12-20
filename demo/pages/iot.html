@@ -1,0 +1,47 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css">
+<style>
+.pipe{display:flex;align-items:center;gap:18px;margin-top:30px;font-size:24px}
+.pipe .box{padding:16px 20px;border-radius:14px;background:#111c2e;border:2px solid #2b3d5a}
+.pipe .box b{color:#ff9900}
+.pipe .ar{color:#64748b;font-size:30px}
+.farms{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:34px}
+.farm h3{font-size:30px;margin-bottom:8px}
+.vals{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:22px;margin:12px 0}
+.vals div{background:#0b1426;border-radius:10px;padding:10px 12px}
+.vals b{font-size:30px;display:block;color:#fff}
+.cold b{color:#7dd3fc}
+.tag{display:inline-block;font-size:16px;font-weight:700;letter-spacing:2px;color:#0b1220;background:#ff9900;border-radius:6px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+pre{font-size:18px;background:#0b1426;border-radius:10px;padding:12px;color:#a5f3fc;white-space:pre-wrap;min-height:110px}
+.sql{margin-top:22px;font-size:20px;color:#94a3b8}
+</style></head><body><div class="wrap">
+<div class="kicker">AWS IoT Core · farm sensors &amp; pumps</div>
+<h2>Live readings in, pump commands out</h2>
+<div class="src">Rendered from <b>GetThingShadow</b> + DynamoDB · <span id="when"></span></div>
+<div class="pipe fade" id="pipe">
+ <div class="box"><b>Virtual sensor</b> Lambda<br><small>every 15 min · live conditions</small></div><div class="ar">→</div>
+ <div class="box mono">pala/farms/&lt;id&gt;/telemetry</div><div class="ar">→</div>
+ <div class="box"><b>IoT rule</b> → Lambda</div><div class="ar">→</div>
+ <div class="box"><b>DynamoDB</b> SENSOR#</div><div class="ar">→</div>
+ <div class="box">risk can only go <b>up</b></div>
+</div>
+<div class="farms" id="farms"></div>
+<div class="sql mono" id="sql"></div>
+</div>
+<script src="data/views.js"></script><script src="scene.js"></script>
+<script>
+const S = window.SCENE, V = window.VIEWS;
+document.getElementById("when").textContent = V.rendered_at;
+document.getElementById("sql").textContent = "IoT rule SQL: " + V.iot.sql;
+document.getElementById("farms").innerHTML = V.iot.farms.map((f, i) => {
+  const r = f.reading || {};
+  const cold = (v) => (v !== undefined && v <= 0 ? "cold" : "");
+  return `<div class="card farm fade" id="f${i}"><h3>${f.village}<span class="tag">${r.source || "NO DATA"}</span></h3>
+   <div style="color:#94a3b8;font-size:18px">reading at ${r.at || "—"} · auto-irrigation ${f.auto ? "ON" : "off"}</div>
+   <div class="vals"><div class="${cold(r.air_c)}">air<b>${r.air_c ?? "—"} °C</b></div><div class="${cold(r.leaf_c)}">ground<b>${r.leaf_c ?? "—"} °C</b></div>
+   <div>humidity<b>${r.rh_pct ?? "—"} %</b></div><div>wind<b>${r.wind_kmh ?? "—"} km/h</b></div></div>
+   <pre>${f.shadow && (f.shadow.desired || f.shadow.reported) ? "device shadow\n" + JSON.stringify(f.shadow, null, 1) : "device shadow: no pump request"}</pre></div>`;
+}).join("");
+S.at(0.2, () => document.getElementById("pipe").classList.add("show"));
+V.iot.farms.forEach((_, i) => S.at(1.2 + i * 0.6, () => document.getElementById("f" + i).classList.add("show")));
+S.when("raise", () => document.querySelectorAll(".farm").forEach((e) => e.classList.add("show")));
+</script></body></html>

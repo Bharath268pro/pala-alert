@@ -1,0 +1,46 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css">
+<style>
+.grid{display:grid;grid-template-columns:760px 1fr;gap:50px;margin-top:30px}
+.sm{position:relative;height:720px}
+.st{position:absolute;width:420px;left:170px;padding:18px 20px;border-radius:14px;font-size:24px;text-align:center;
+  background:#111c2e;border:2px solid #2b3d5a;color:#94a3b8;transition:all .4s}
+.st.on{border-color:#ff9900;color:#fff;background:#2a1f0b;box-shadow:0 0 26px rgba(255,153,0,.35)}
+.st.ok.on{border-color:#22c55e;background:#0d2a17;box-shadow:0 0 26px rgba(34,197,94,.35)}
+.st small{display:block;font-size:17px;color:#94a3b8;margin-top:4px}
+.arrow{position:absolute;left:378px;width:4px;background:#2b3d5a}
+.br{position:absolute;font-size:18px;color:#94a3b8}
+table{width:100%;border-collapse:collapse;font-size:21px}
+th{color:#94a3b8;text-align:left;font-weight:600;padding:8px 10px;border-bottom:1px solid #334155}
+td{padding:9px 10px;border-bottom:1px solid #1e293b}
+.okc{color:#4ade80}.esc{color:#fbbf24}
+</style></head><body><div class="wrap">
+<div class="kicker">AWS Step Functions · pala-alert-farmer-alert</div>
+<h2>One workflow per at-risk farmer</h2>
+<div class="src">Rendered from <b>DescribeStateMachine</b> + <b>GetExecutionHistory</b></div>
+<div class="grid">
+ <div class="sm">
+  <div class="st" id="s0" style="top:10px">Prepare alert<small>rules text · Polly audio → S3 · sensor check · pump</small></div>
+  <div class="arrow" style="top:100px;height:50px"></div>
+  <div class="st" id="s1" style="top:150px">Send alert and wait for farmer<small>SNS email · .waitForTaskToken · timeout</small></div>
+  <div class="arrow" style="top:240px;height:60px"></div>
+  <div class="br" style="top:250px;left:60px">✔ farmer taps “I will irrigate” (SendTaskSuccess)</div>
+  <div class="br" style="top:250px;left:440px">⏱ no reply before timeout</div>
+  <div class="st ok" id="s2" style="top:310px;left:0;width:340px">Farmer confirmed</div>
+  <div class="st" id="s3" style="top:310px;left:400px;width:340px">No reply: tell village volunteer<small>SNS to volunteers</small></div>
+  <div class="arrow" style="top:400px;left:568px;height:50px"></div>
+  <div class="st" id="s4" style="top:450px;left:400px;width:340px">Volunteer notified</div>
+ </div>
+ <div class="card"><h3 style="font-size:26px;margin-bottom:12px">Real executions (latest first, IST)</h3>
+  <table><thead><tr><th>Started</th><th>Outcome</th><th>Took</th></tr></thead><tbody id="runs"></tbody></table>
+ </div>
+</div></div>
+<script src="data/views.js"></script><script src="scene.js"></script>
+<script>
+const S = window.SCENE, V = window.VIEWS.stepfunctions;
+const outcome = (r) => r.visited.includes("Farmer confirmed") ? ["✔ Farmer confirmed","okc"] : r.visited.includes("Volunteer notified") ? ["→ Volunteer notified","esc"] : [r.status,""];
+document.getElementById("runs").innerHTML = V.runs.slice(0, 10).map((r) => { const [o,c] = outcome(r);
+  return `<tr><td class="mono">${r.start}</td><td class="${c}">${o}</td><td>${r.seconds} s</td></tr>`; }).join("");
+const on = (ids) => { document.querySelectorAll(".st").forEach((e) => e.classList.remove("on")); ids.forEach((i) => document.getElementById(i).classList.add("on")); };
+S.at(0.3, () => on(["s0"])); S.when("emails", () => on(["s0","s1"])); S.when("confirmation", () => on(["s0","s1","s2"]));
+S.when("no reply", () => on(["s0","s1","s3","s4"])); S.when("real runs", () => on(["s0","s1","s2","s3","s4"]));
+</script></body></html>

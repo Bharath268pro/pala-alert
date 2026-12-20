@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css">
+<style>
+.hero{display:flex;flex-direction:column;justify-content:center;height:100%;padding:0 140px}
+.big{font-size:120px;font-weight:800;color:#fff;letter-spacing:-2px}
+.big span{color:#7dd3fc}
+.sub{font-size:40px;color:#cbd5e1;margin-top:18px}
+.langs{font-size:34px;color:#94a3b8;margin-top:10px}
+.row{display:flex;gap:28px;margin-top:60px}
+.pill{font-size:28px;padding:16px 26px;border-radius:16px;background:#111c2e;border:2px solid #263854}
+.pill b{color:#ff9900}
+.snow{position:absolute;right:160px;top:180px;font-size:300px;opacity:.12}
+.badge{position:absolute;left:140px;top:90px;font-size:24px;color:#ff9900;letter-spacing:3px;font-weight:700}
+</style></head><body>
+<div class="badge">WEMAKEDEVS × AWS · WINTER HACKS 2026</div>
+<div class="snow">❄</div>
+<div class="hero">
+  <div class="big fade" id="t">Pala <span>Alert</span></div>
+  <div class="langs fade" id="l">पाला अलर्ट · ਕੋਰਾ ਅਲਰਟ</div>
+  <div class="sub fade" id="s">Village-level frost warnings for North-Indian farmers, before dark, in their language</div>
+  <div class="row">
+    <div class="pill fade" id="p1">🥔 For <b>potato & mustard farmers</b></div>
+    <div class="pill fade" id="p2">🤝 And <b>KVK volunteers</b></div>
+    <div class="pill fade" id="p3">☁️ Runs on <b>AWS</b>, serverless</div>
+  </div>
+</div>
+<script src="scene.js"></script>
+<script>
+const S = window.SCENE, show = (id) => document.getElementById(id).classList.add("show");
+S.at(0.1, () => show("t")); S.at(0.6, () => show("l")); S.when("frost", () => show("s"));
+S.when("potato", () => show("p1")); S.when("warned", () => show("p2")); S.when("own language", () => show("p3"));
+</script></body></html>

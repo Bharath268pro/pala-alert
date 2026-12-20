@@ -125,5 +125,6 @@ Everything is defined in **AWS CDK (TypeScript)**, deployed in us-east-1, and fu
 | **Amazon Bedrock: Nova Micro + Guardrails** (inside the product) | Answers farmers' follow-up questions, grounded in the night's forecast facts and number-checked |
 | **Amazon Transcribe** (inside the product) | Speech to text for Hindi, Punjabi and English voice questions |
 | **Amazon Polly** (inside the product) | Speaks alerts aloud (Kajal neural voice) |
+| **Amazon Polly** (demo video) | The demo video's narration is AI-voiced by Amazon Polly (generative voice Arjun, Indian English). The video was recorded from the live app and live AWS APIs with Playwright (`demo/`). |
 
 Weather data comes from Open-Meteo (forecast and ERA5 archive). Map tiles and place search come from Amazon Location Service.

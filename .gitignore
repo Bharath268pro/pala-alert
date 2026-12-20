@@ -13,3 +13,7 @@ __pycache__/
 cdk-outputs.json
 out.json
 .venv/
+
+# demo video build output (audio, raw recordings, mp4, local ffmpeg copy)
+demo/out/
+demo/pages/data/
