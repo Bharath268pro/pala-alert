@@ -35,6 +35,10 @@ export class PalaAlertStack extends cdk.Stack {
     const alertEmail: string | undefined = this.node.tryGetContext("alertEmail");
     // Phone calls need Amazon Connect, which AISPL (India) accounts can't create: off unless -c calls=true.
     const withCalls = String(this.node.tryGetContext("calls") ?? "false") === "true";
+    // -c paused=true: keep the site, API and data, but remove what bills while idle (WAF, dashboard)
+    // and switch off the schedules. Deploy without it to turn everything back on. See scripts/aws_power.ps1.
+    const paused = String(this.node.tryGetContext("paused") ?? "false") === "true";
+    const scheduleState = paused ? "DISABLED" : "ENABLED";
     const ackTimeoutMinutes = Number(this.node.tryGetContext("ackTimeoutMinutes") ?? 120);
     const withGuardrail = String(this.node.tryGetContext("guardrail") ?? "true") !== "false";
     const budgetUsd = Number(this.node.tryGetContext("budgetUsd") ?? 25);
@@ -317,6 +321,7 @@ export class PalaAlertStack extends cdk.Stack {
       scheduleExpression: "cron(0 17 * * ? *)",
       scheduleExpressionTimezone: "Asia/Kolkata",
       flexibleTimeWindow: { mode: "OFF" },
+      state: scheduleState,
       target: { arn: evaluateFn.functionArn, roleArn: schedulerRole.roleArn, input: "{}" },
     });
     // All-India frost statistics: refresh the winter in progress every day at 06:00 IST (finished winters are cached).
@@ -327,6 +332,7 @@ export class PalaAlertStack extends cdk.Stack {
       scheduleExpression: "cron(0 6 * * ? *)",
       scheduleExpressionTimezone: "Asia/Kolkata",
       flexibleTimeWindow: { mode: "OFF" },
+      state: scheduleState,
       target: { arn: climatologyFn.functionArn, roleArn: schedulerRole.roleArn, input: "{}" },
     });
 
@@ -337,6 +343,7 @@ export class PalaAlertStack extends cdk.Stack {
       description: "Publish VIRTUAL farm sensor readings (live current conditions) to AWS IoT Core.",
       scheduleExpression: "rate(15 minutes)",
       flexibleTimeWindow: { mode: "OFF" },
+      state: scheduleState,
       target: { arn: virtualSensorFn.functionArn, roleArn: schedulerRole.roleArn, input: "{}" },
     });
 
@@ -378,7 +385,7 @@ export class PalaAlertStack extends cdk.Stack {
     }
 
     // ---------- security + cost guards ----------
-    new SecurityGuards(this, "Security", { api, alertEmail, monthlyBudgetUsd: budgetUsd });
+    new SecurityGuards(this, "Security", { api, alertEmail, monthlyBudgetUsd: budgetUsd, withWaf: !paused });
 
     // ---------- monitoring ----------
     const monitoring = new Monitoring(this, "Monitoring", {
@@ -392,6 +399,7 @@ export class PalaAlertStack extends cdk.Stack {
       workflow: alertWorkflow,
       webAclName: WEB_ACL_NAME,
       alertEmail,
+      withDashboard: !paused,
     });
 
     // ---------- outputs ----------
@@ -411,8 +419,11 @@ export class PalaAlertStack extends cdk.Stack {
     new cdk.CfnOutput(this, "CognitoDomain", { value: auth.domain.baseUrl() });
     new cdk.CfnOutput(this, "MapsKeyName", { value: MAPS_KEY_NAME });
     new cdk.CfnOutput(this, "ClimatologyFunction", { value: climatologyFn.functionName });
-    new cdk.CfnOutput(this, "DashboardUrl", {
-      value: `https://${this.region}.console.aws.amazon.com/cloudwatch/home?region=${this.region}#dashboards/dashboard/${monitoring.dashboard.dashboardName}`,
-    });
+    new cdk.CfnOutput(this, "Paused", { value: paused ? "true" : "false" });
+    if (monitoring.dashboard) {
+      new cdk.CfnOutput(this, "DashboardUrl", {
+        value: `https://${this.region}.console.aws.amazon.com/cloudwatch/home?region=${this.region}#dashboards/dashboard/${monitoring.dashboard.dashboardName}`,
+      });
+    }
   }
 }

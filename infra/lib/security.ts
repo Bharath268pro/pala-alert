@@ -8,9 +8,9 @@ export const WEB_ACL_NAME = "pala-alert-api";
 
 /** AWS WAF in front of the API stage, and an AWS Budgets alert on monthly spend. */
 export class SecurityGuards extends Construct {
-  readonly webAcl: wafv2.CfnWebACL;
+  readonly webAcl?: wafv2.CfnWebACL;
 
-  constructor(scope: Construct, id: string, props: { api: apigw.RestApi; alertEmail?: string; monthlyBudgetUsd: number }) {
+  constructor(scope: Construct, id: string, props: { api: apigw.RestApi; alertEmail?: string; monthlyBudgetUsd: number; withWaf?: boolean }) {
     super(scope, id);
     const visibility = (name: string) => ({ cloudWatchMetricsEnabled: true, sampledRequestsEnabled: true, metricName: name });
     const managed = (name: string, priority: number) => ({
@@ -21,6 +21,8 @@ export class SecurityGuards extends Construct {
       visibilityConfig: visibility(name),
     });
 
+    // A web ACL is billed every hour it exists (~$9 a month here), so a paused stack leaves WAF out.
+    if (props.withWaf !== false) {
     this.webAcl = new wafv2.CfnWebACL(this, "ApiWebAcl", {
       name: WEB_ACL_NAME,
       scope: "REGIONAL",
@@ -45,6 +47,7 @@ export class SecurityGuards extends Construct {
       webAclArn: this.webAcl.attrArn,
     });
     association.node.addDependency(stage);
+    }
 
     if (props.alertEmail) {
       const subscriber = { subscriptionType: "EMAIL", address: props.alertEmail };

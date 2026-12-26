@@ -15,11 +15,12 @@ interface MonitoringProps {
   workflow: sfn.StateMachine;
   webAclName: string;
   alertEmail?: string;
+  withDashboard?: boolean;
 }
 
 /** CloudWatch dashboard, custom metrics (EMF from the Lambdas) and alarms that email the operator. */
 export class Monitoring extends Construct {
-  readonly dashboard: cloudwatch.Dashboard;
+  readonly dashboard?: cloudwatch.Dashboard;
   readonly opsTopic: sns.Topic;
 
   constructor(scope: Construct, id: string, props: MonitoringProps) {
@@ -79,6 +80,8 @@ export class Monitoring extends Construct {
 
     // ---------- dashboard ----------
     const fiveMin = { period: cdk.Duration.minutes(5), statistic: "Sum" };
+    // The dashboard costs about $3 a month, so a paused stack (-c paused=true) leaves it out.
+    if (props.withDashboard !== false) {
     this.dashboard = new cloudwatch.Dashboard(this, "Dashboard", {
       dashboardName: "PalaAlert",
       defaultInterval: cdk.Duration.days(1),
@@ -168,5 +171,6 @@ export class Monitoring extends Construct {
         ],
       ],
     });
+    }
   }
 }

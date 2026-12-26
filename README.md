@@ -129,6 +129,20 @@ The stack prints `AppUrl` (Amplify), `UserPoolId`, `DashboardUrl` and `EvaluateF
 8. Volunteer page: **Add sensor** for a farmer at a cold place and turn auto-irrigation on. Within 15 minutes a VIRTUAL reading (live current conditions) arrives through AWS IoT Core. When that farmer's alert is HIGH, the board shows "💧 pump" and the virtual pump reports ON in the device shadow.
 9. Open the CloudWatch dashboard (`DashboardUrl`): alerts sent, confirmed and escalated, lead time, sensors and pumps, bulletins, Bedrock vs fallback answers, API and WAF traffic, and alarms.
 
+## Save AWS credits: turn it off and on
+
+```powershell
+.\scripts\aws_power.ps1 status   # what is on, and the last days' spend before credits
+.\scripts\aws_power.ps1 off      # pause: removes AWS WAF and the CloudWatch dashboard, disables the 3 schedules
+.\scripts\aws_power.ps1 on       # everything back, exactly as before
+.\scripts\aws_power.ps1 delete   # remove the whole stack (asks you to type DELETE; data and links are lost)
+```
+
+Paused, the website, API, data and sign-in keep working, so the app can still be opened and tried; only the
+evening check, daily statistics, virtual sensor, WAF protection and dashboard are off. Fully on, idle cost was about
+$0.36 a day, mostly WAF (a web ACL is billed every hour it exists) and the dashboard. `off`/`on` redeploy the stack
+with `-c paused=true/false`, because deleting CloudFormation-managed resources by hand would break the next deploy.
+
 Rebuild the all-India statistics on demand:
 
 ```powershell
